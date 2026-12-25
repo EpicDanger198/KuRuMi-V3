@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/logo.png" alt="KuRuMi-V3 Banner" width="100%">
+  <img src="assets/images/photo_2026-12-22_19-20-22.jpg" alt="KuRuMi-V3 Banner" width="100%">
 </p>
 
 <h1 align="center">🐱 KuRuMi-V3</h1>
