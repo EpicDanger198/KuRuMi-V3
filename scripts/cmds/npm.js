@@ -11,6 +11,13 @@ function reactMsg(api, messageID, emoji) {
   } catch (_) {}
 }
 
+function unsendSafe(api, messageID) {
+  if (!messageID) return;
+  try {
+    api.unsendMessage(messageID, () => {});
+  } catch (_) {}
+}
+
 function drawRoundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -91,7 +98,8 @@ async function fetchNpmData(pkgName) {
 
   const versionList = Object.keys(meta.versions || {}).reverse();
   const timeMap = meta.time || {};
-  const updatedAt = latestTag && timeMap[latestTag] ? timeMap[latestTag] : timeMap.modified || "";
+  const updatedAt =
+    latestTag && timeMap[latestTag] ? timeMap[latestTag] : timeMap.modified || "";
 
   const repoUrl =
     typeof meta.repository === "string"
@@ -137,11 +145,9 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  // Dark npm-inspired background
   ctx.fillStyle = "#111318";
   ctx.fillRect(0, 0, width, height);
 
-  // Header panel
   drawRoundRect(ctx, 24, 20, width - 48, headerH - 30, 16);
   ctx.fillStyle = "#191d26";
   ctx.fill();
@@ -149,7 +155,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // npm red badge
   drawRoundRect(ctx, 46, 44, 106, 56, 10);
   ctx.fillStyle = "#cb3837";
   ctx.fill();
@@ -157,7 +162,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
   ctx.font = "bold 36px Arial";
   ctx.fillText("npm", 63, 85);
 
-  // Package title & version
   ctx.fillStyle = "#f3f4f6";
   ctx.font = "bold 30px Arial";
   ctx.fillText(info.name, 174, 72);
@@ -170,7 +174,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
     102
   );
 
-  // Description
   ctx.fillStyle = "#d1d5db";
   ctx.font = "18px Arial";
   const descLines = wrapLines(ctx, info.description, width - 96, 2);
@@ -180,7 +183,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
     dy += 24;
   }
 
-  // Stats pills
   const pills = [
     `7d: ${formatNumber(info.downloads.week)}`,
     `30d: ${formatNumber(info.downloads.month)}`,
@@ -202,7 +204,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
     px += pw + 12;
   }
 
-  // Page badge
   drawRoundRect(ctx, width - 176, 44, 128, 34, 10);
   ctx.fillStyle = "#242a37";
   ctx.fill();
@@ -210,7 +211,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
   ctx.font = "bold 16px Arial";
   ctx.fillText(`Page ${page}/${totalPages}`, width - 156, 67);
 
-  // Dependencies list
   const startY = headerH + 6;
   if (!depsSlice.length) {
     drawRoundRect(ctx, 24, startY, width - 48, 72, 12);
@@ -241,7 +241,6 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
     }
   }
 
-  // Footer
   ctx.fillStyle = "#9ca3af";
   ctx.font = "15px Arial";
   ctx.fillText(
@@ -253,7 +252,7 @@ async function renderNpmCard(info, depsSlice, page, totalPages, startIndex) {
   return canvas.toBuffer("image/png");
 }
 
-async function sendNpmPage({ api, event, info, page }) {
+async function sendNpmPage({ api, event, info, page, unsendMessageID }) {
   const totalPages = Math.max(1, Math.ceil(info.deps.length / PER_PAGE));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIndex = (safePage - 1) * PER_PAGE;
@@ -303,6 +302,11 @@ async function sendNpmPage({ api, event, info, page }) {
       }, 6000);
 
       if (!err && sentInfo?.messageID) {
+        if (unsendMessageID) {
+          unsendSafe(api, unsendMessageID);
+          global.KuRuMiV3.onReply.delete(unsendMessageID);
+        }
+
         global.KuRuMiV3.onReply.set(sentInfo.messageID, {
           commandName: "npm",
           messageID: sentInfo.messageID,
@@ -320,12 +324,12 @@ module.exports = {
   config: {
     name: "npm",
     aliases: ["npmcheck", "pkginfo"],
-    version: "1.0",
+    version: "1.1",
     author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: "Check all npm package details & downloads",
-    longDescription: "Fetches npm registry metadata, weekly/monthly/yearly downloads, and dependencies with canvas card",
+    longDescription: "Fetches npm registry metadata, downloads, and dependencies with auto-unsend reply pagination",
     category: "utility",
     guide: "{pn} <package-name>"
   },
@@ -372,12 +376,12 @@ module.exports = {
     if (String(event.senderID) !== String(Reply.author)) return;
 
     const cmd = (event.body || "").trim().toLowerCase();
-    const { info, page } = Reply;
+    const { info, page, messageID: botMsgID } = Reply;
     const totalPages = Math.max(1, Math.ceil(info.deps.length / PER_PAGE));
 
     if (cmd === "b" || cmd === "back") {
       reactMsg(api, event.messageID, "⏳");
-      await sendNpmPage({ api, event, info, page });
+      await sendNpmPage({ api, event, info, page, unsendMessageID: botMsgID });
       reactMsg(api, event.messageID, "✅");
       return;
     }
@@ -388,7 +392,7 @@ module.exports = {
         return api.sendMessage("❌ এটা শেষ পেজ।", event.threadID, event.messageID);
       }
       reactMsg(api, event.messageID, "⏳");
-      await sendNpmPage({ api, event, info, page: page + 1 });
+      await sendNpmPage({ api, event, info, page: page + 1, unsendMessageID: botMsgID });
       reactMsg(api, event.messageID, "✅");
       return;
     }
@@ -399,7 +403,7 @@ module.exports = {
         return api.sendMessage("❌ এটা প্রথম পেজ।", event.threadID, event.messageID);
       }
       reactMsg(api, event.messageID, "⏳");
-      await sendNpmPage({ api, event, info, page: page - 1 });
+      await sendNpmPage({ api, event, info, page: page - 1, unsendMessageID: botMsgID });
       reactMsg(api, event.messageID, "✅");
       return;
     }
@@ -413,6 +417,8 @@ module.exports = {
 
       return api.sendMessage(text, event.threadID, (err, sentInfo) => {
         if (!err && sentInfo?.messageID) {
+          unsendSafe(api, botMsgID);
+          global.KuRuMiV3.onReply.delete(botMsgID);
           global.KuRuMiV3.onReply.set(sentInfo.messageID, {
             ...Reply,
             messageID: sentInfo.messageID
@@ -430,6 +436,8 @@ module.exports = {
 
       return api.sendMessage(text, event.threadID, (err, sentInfo) => {
         if (!err && sentInfo?.messageID) {
+          unsendSafe(api, botMsgID);
+          global.KuRuMiV3.onReply.delete(botMsgID);
           global.KuRuMiV3.onReply.set(sentInfo.messageID, {
             ...Reply,
             messageID: sentInfo.messageID
