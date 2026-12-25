@@ -124,7 +124,7 @@ fs.copyFileSync = function (src, dest) {
 };
 
 (async () => {
-	const { data: lastCommit } = await axios.get('https://api.github.com/repos/N1SA9EDITZ/KuRuMiV3/commits/main');
+	const { data: lastCommit } = await axios.get('https://api.github.com/repos/EpicDanger198/KuRuMi-V3/commits/main');
 	const lastCommitDate = new Date(lastCommit.commit.committer.date);
 	// if < 5min then stop update and show message
 	if (new Date().getTime() - lastCommitDate.getTime() < 5 * 60 * 1000) {
@@ -133,7 +133,7 @@ fs.copyFileSync = function (src, dest) {
 		return log.error("ERROR", getText("updater", "updateTooFast", minutes, seconds));
 	}
 
-	const { data: versions } = await axios.get('https://raw.githubusercontent.com/N1SA9EDITZ/KuRuMiV3/main/versions.json');
+	const { data: versions } = await axios.get('https://raw.githubusercontent.com/EpicDanger198/KuRuMi-V3/main/versions.json');
 	const currentVersion = require('./package.json').version;
 	const indexCurrentVersion = versions.findIndex(v => v.version === currentVersion);
 	if (indexCurrentVersion === -1)
@@ -198,7 +198,7 @@ fs.copyFileSync = function (src, dest) {
 		const fullPath = `${process.cwd()}/${filePath}`;
 		let getFile;
 		try {
-			const response = await axios.get(`https://github.com/N1SA9EDITZ/KuRuMiV3/raw/main/${filePath}`, {
+			const response = await axios.get(`https://github.com/EpicDanger198/KuRuMi-V3/raw/main/${filePath}`, {
 				responseType: 'arraybuffer'
 			});
 			getFile = response.data;
@@ -277,7 +277,7 @@ fs.copyFileSync = function (src, dest) {
 		}
 	}
 
-	const { data: packageHTML } = await axios.get("https://github.com/N1SA9EDITZ/KuRuMiV3/blob/main/package.json");
+	const { data: packageHTML } = await axios.get("https://github.com/EpicDanger198/KuRuMi-V3/blob/main/package.json");
 	const json = packageHTML.split('data-target="react-app.embeddedData">')[1].split('</script>')[0];
 	const packageJSON = JSON.parse(json).payload.blob.rawLines.join('\n');
 

@@ -1070,6 +1070,14 @@ const utils = {
 	uploadImgbb,
 	drive,
 
+	// Push config.json (secrets redacted) to GitHub a few seconds after any
+	// command changes it, so admin UID lists / whitelist / prefix settings
+	// etc. survive a VPS restart. See func/githubSync.js + func/envConfig.js.
+	githubSyncConfig: require("./func/githubSync.js").githubSyncConfigSoon,
+	// Used by dashboard/app.js when saving/deleting a scripts/cmds or scripts/events
+	// file from the web dashboard, so those edits can also be pushed to GitHub.
+	getGitHubSync: require("./func/githubSync.js").getGitHubSync,
+
 	KuRuMiV3Apis
 };
 
