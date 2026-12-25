@@ -3,6 +3,7 @@ let Romim,ApiReq, Response,download;
 module.exports.config={
   name:"capcutdl",
   author:"Romim",
+  role: 0,
   category:"capcut video downloader "
 }
 module.exports.onStart = async({args,api,event}) =>{

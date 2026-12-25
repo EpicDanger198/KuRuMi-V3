@@ -5,7 +5,7 @@ module.exports = {
 	config: {
 		name: "addowner",
 		version: "1.0",
-		author: "Mahi--", 
+		author: "N1SA9", 
 		countDown: 5,
 		role: 1,
 		shortDescription: {

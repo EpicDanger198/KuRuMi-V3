@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "bio",
     version: "1.3",
-    author: "Samir B. Thakuri",
+    author: "N1SA9",
     countDown: 5,
     role: 2,
     shortDescription: {

@@ -11,7 +11,7 @@ module.exports = {
   config: {
     name: "art",
     version: "1.6.9",
-    author: "Nazrul",
+    author: "N1SA9",
     role: 0,
     description: "{pn} - Enhance your photos with artful transformations!",
     category: "art",

@@ -15,9 +15,11 @@ config: {
     }
 	},
 
- onStart: async function ({  }) { },
+ onStart: async function () { },
   onChat: async function ({ api, event, args, Threads, userData }) {
   
+  if (typeof event.body !== "string") return; // non-text events (stickers, photos, etc.) have no body — avoid crashing on .toLowerCase()
+
   var { threadID, messageID, senderID } = event;
   const moment = require("moment-timezone");
   const time = moment.tz("Asia/Dhaka").format("HH:MM:ss L");

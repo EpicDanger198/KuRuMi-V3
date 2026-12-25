@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "binary",
     version: "1.1",
-    author: "N1SAO",
+    author: "N1SA9",
     role: 0,
     usePrefix: "awto",
     countDown: 0,

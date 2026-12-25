@@ -15,7 +15,6 @@ const config = {
   countDown: 5,
   description: "Get Fb profile cover photo",
   usePrefix: true,
-  hasPermission: 2,
   premium: false,
   category: "user",
   commandCategory: "user",

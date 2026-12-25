@@ -3,7 +3,7 @@ const axios = require("axios");
 module.exports = {
   config: {
     name: "getlink",
-    aliases: ["tinyurl"],
+    aliases: [],
     version: "1.1",
     author: "N1SA9",
     role: 0,

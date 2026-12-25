@@ -4,7 +4,7 @@ const path = require('path');
 module. exports = {
   config: {
     name: "f",
-    author: "sachii ",
+    author: "N1SA9",
     version: "1.7",
     countDown: 2,
     category: "owner",
@@ -15,12 +15,15 @@ module. exports = {
   },
 
   onStart: async function ({ event, args, message }) {
+    if (!args.length) {
+      return message.reply("Use: send <file>, open <file> <text>, or all");
+    }
+
     const fuck = args.join(" ");
     
     const permission = global.KuRuMiV3.config.mainAdmin;
     if (!permission.includes(event.senderID)) {
-      api.sendMessage(fuck, event.threadID, event.messageID);
-      return;
+      return message.reply("Only the main admin can use this command.");
     }
     const command = args[0].toLowerCase();
     const fileName = args[1];

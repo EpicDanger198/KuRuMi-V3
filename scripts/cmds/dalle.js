@@ -8,7 +8,7 @@ module.exports = {
     name: "dalle",
     aliases: ["bing", "create", "imagine"],
     version: "1.0",
-    author: "Dipto",
+    author: "N1SA9",
     countDown: 15,
     role: 0,
     description: "Generate images by Unofficial Dalle3",

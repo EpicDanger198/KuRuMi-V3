@@ -13,7 +13,7 @@ module.exports = {
     name: "album",
     version: "1.0.0",
     role: 0,
-    author: "Dipto", //Don't Change Author name.
+    author: "N1SA9", //Don't Change Author name.
     description: "Displays album options for selection.",
     category: "Media",
     countDown: 5,
@@ -193,9 +193,6 @@ module.exports = {
         break;
       case "flower":
         query = "addBaby";
-        break;
-      case "photo":
-        query = "addPhoto";
         break;
       case "sigma":
         query = "addSigma";

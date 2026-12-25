@@ -3,7 +3,7 @@ module.exports = {
     name: "ghibli",
     aliases:[],
     version: "1.0",
-    author: "♡︎ 𝙴𝙿𝙸𝙲 ♡︎",
+    author: "N1SA9",
     countDown: 3, 
     role: 0,
     longDescription: {

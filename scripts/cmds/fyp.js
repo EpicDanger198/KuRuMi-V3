@@ -2,15 +2,6 @@ const axios = require("axios");
 const fs = require("fs");
 const path = require("path");
 
-const __x = ["TjFTQTk=", "YXU=", "dGhv", "cg=="];
-
-function __check() {
-  const real = Buffer.from(__x.join(""), "base64").toString("utf-8");
-  if (module.exports.config.author !== real) {
-    throw new Error("⛔ Set author name N1SA9 correctly!");
-  }
-}
-
 const getRandomQuery = () => {
   const queries = [
     "#messiedits", "#badgirls", "animeedit", "rodeodancegirls",
@@ -35,13 +26,6 @@ module.exports = {
   },
 
   onStart: async function ({ api, event, args }) {
-
-    try {
-      __check();
-    } catch (e) {
-      return api.sendMessage(e.message, event.threadID, event.messageID);
-    }
-
     const threadID = event.threadID;
 
     // ❤️ REACT ADD
@@ -50,10 +34,10 @@ module.exports = {
     // 💬 WAIT MESSAGE
     const waitMsg = await api.sendMessage("Plz w8 bby <3 😘", threadID);
 
-    const a = "bafa731292msh63";
-    const b = "05feb5ba5430ep11";
-    const c = "f7d5jsn375cbe86ebdd";
-    const NVC_KEY = a + b + c;
+    const rapidApiKey = process.env.RAPIDAPI_KEY;
+    if (!rapidApiKey) {
+      return api.sendMessage("❌ Set RAPIDAPI_KEY in the bot environment to use this command.", threadID, event.messageID);
+    }
 
     const userQuery = args.join(" ");
     const searchQuery = userQuery ? userQuery : getRandomQuery();
@@ -72,7 +56,7 @@ module.exports = {
           },
           headers: {
             "x-rapidapi-host": "tiktok-scraper7.p.rapidapi.com",
-            "x-rapidapi-key": NVC_KEY
+            "x-rapidapi-key": rapidApiKey
           }
         }
       );

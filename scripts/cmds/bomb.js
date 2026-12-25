@@ -5,7 +5,7 @@ module.exports = {
     name: "smsbomber",
     aliases: ["smsbomb", "bomb"],
     version: "2.0",
-    author: "xalman",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: "BD SMS Bomber",

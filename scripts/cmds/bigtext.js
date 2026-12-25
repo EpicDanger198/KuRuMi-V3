@@ -2,7 +2,7 @@ module.exports = {
 	config: {
 		name: "bigtxt",
 		version: "1.0",
-		author: "Samir", // Time to wait before executing command again (seconds)
+		author: "N1SA9", // Time to wait before executing command again (seconds)
 		role: 0,
 		category: "text",
 		guide: {

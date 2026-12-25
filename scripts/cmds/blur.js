@@ -2,7 +2,7 @@ module.exports = {
     config: {
         name: "blur",
         version: "2.0",
-        author: "ASIF",
+        author: "N1SA9",
         countDown: 3,
         role: 0,
         description: {
@@ -16,32 +16,26 @@ module.exports = {
 
     onStart: async function ({ api, args, message, event }) {
         try {
-        let [imageUrl, blurLevel] = event.body.slice(event.body.indexOf(' ') + 1).split("|").map((item) => item.trim());
- 
-        if (event.type == "message_reply" && event.messageReply.attachments){
-            imageUrl = event.messageReply.attachments[0].url;
-        }else if (args[0]){
-            imageUrl = args[0]
-        }else {
-            return message.reply("❎ | 𝙿𝚕𝚎𝚊𝚜𝚎 𝚛𝚎𝚙𝚕𝚢 𝚝𝚘 𝚊𝚗 𝚒𝚖𝚊𝚐𝚎.");
-        }
-        if (blurLevel){
-            blurLevel = blurLevel;
-        }else{
-            blurLevel = "5";
-        }
-        if(imageUrl){
-            api.setMessageReaction("⏳", event.messageID, (err) => {}, true);
-            var waitMsg = await message.reply("⏳ |   𝙿𝚕𝚎𝚊𝚜𝚎 𝚠𝚊𝚒𝚝 𝚊 𝚠𝚑𝚒𝚕𝚎...");
-        }    
-        const imgStream = `https://rubish-apihub.onrender.com/rubish//edit-blur?url=${encodeURIComponent(event.messageReply.attachments[0].url)}&blurLevel=${blurLevel}&apikey=rubish69`;
-        api.setMessageReaction("✅", event.messageID, (err) => {}, true);
-        message.unsend(waitMsg.messageID);
-             message.reply({
-                body: "✅ | 𝙷𝚎𝚛𝚎'𝚜 𝚈𝚘𝚞𝚛 𝙱𝚕𝚞𝚛 𝙸𝚖𝚊𝚐𝚎 <😘",
-                attachment: await global.utils.getStreamFromURL(imgStream)
+            const [imageInput, requestedBlurLevel] = args.join(" ").split("|").map(item => item.trim());
+            const repliedImage = event.messageReply?.attachments?.find(item => item.type === "photo");
+            const imageUrl = repliedImage?.url || imageInput;
+            const blurLevel = requestedBlurLevel || "5";
+
+            if (!imageUrl)
+                return message.reply("❎ | Please reply to an image or provide an image URL.");
+
+            api.setMessageReaction("⏳", event.messageID, () => {}, true);
+            const waitMsg = await message.reply("⏳ | Please wait...");
+            const imgStream = `https://rubish-apihub.onrender.com/rubish/edit-blur?url=${encodeURIComponent(imageUrl)}&blurLevel=${encodeURIComponent(blurLevel)}&apikey=rubish69`;
+            const attachment = await global.utils.getStreamFromURL(imgStream);
+
+            await message.unsend(waitMsg.messageID);
+            api.setMessageReaction("✅", event.messageID, () => {}, true);
+            return message.reply({
+                body: "✅ | Here's your blurred image.",
+                attachment
             });
-      } catch (error) {
+        } catch (error) {
             console.log(error);
             message.reply(`❎ | 𝙴𝚛𝚛𝚘𝚛: ${error.message}`);
       }

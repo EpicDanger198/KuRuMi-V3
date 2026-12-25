@@ -1,6 +1,6 @@
 module.exports.config = {
     name: "chudi",
-    aliases:"murgi",
+    aliases: ["murgi"],
     version: "1.0",
     role: 1,
     usePrefix: true,

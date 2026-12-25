@@ -6,7 +6,7 @@ module.exports = {
 	config: {
 		name: "beast",
 		aliases: [],
-		author: "Kshitiz",
+		author: "N1SA9",
 		version: "1.0",
 		cooldowns: 5,
 		role: 0,
@@ -66,7 +66,7 @@ module.exports = {
 			}, threadID, null, messageID, () => unlinkSync(audioPath));
 		} catch (error) {
 			console.error(error);
-			api.sendMessage("An error occurred while processing your request.", threadID, messageID);
+			api.sendMessage("An error occurred while processing your request.", event.threadID, event.messageID);
 		}
 	}
 };

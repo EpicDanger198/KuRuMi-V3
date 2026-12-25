@@ -10,7 +10,8 @@ module.exports.config = {
   name: "4k",
   aliases: ["4k", "remini"],
   category: "enhanced",
-  author: "Romim"
+  author: "Romim",
+  role: 0
 };
 
 module.exports.onStart = async ({ api, event, args }) => {

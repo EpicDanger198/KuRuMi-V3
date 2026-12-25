@@ -7,7 +7,7 @@ module.exports = {
     name: "condom",
     aliases: ["condom"],
     version: "1.0",
-    author: "Samir",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortdescription: "Make fun of your friends",

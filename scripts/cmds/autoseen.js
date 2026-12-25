@@ -5,8 +5,8 @@ module.exports = {
 	config: {
 	name: "autoseen",
 	version: "1.0.0",
-	hasPermssion: 2,
-	author: "Jas",
+	role: 2, // was "hasPermssion" (wrong key name — bot's loader reads "role", so this never actually restricted the command)
+	author: "N1SA9",
 	shortDescription: {
 			en: "Turn on/off automatically seen when new messages are available"
 		},

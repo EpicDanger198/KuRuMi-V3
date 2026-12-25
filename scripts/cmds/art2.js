@@ -6,6 +6,7 @@ module.exports.config = {
   name: name,
   category: "art cmd",
   author: "Mostakim",
+  role: 0,
 };
 
 module.exports.onStart = async function ({ message, api, event, args }) {

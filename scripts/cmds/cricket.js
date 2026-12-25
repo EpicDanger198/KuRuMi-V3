@@ -69,7 +69,7 @@ module.exports = {
   config: {
     name: "cricket",
     version: "1.0",
-    author: "Samir Œ",
+    author: "N1SA9",
     aliases: ["livecricket", "cricketscore"],
     countDown: 5,
     role: 0,

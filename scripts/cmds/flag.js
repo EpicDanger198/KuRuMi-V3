@@ -11,7 +11,7 @@ module.exports = {
     name: "flag",
     aliases: ["flagGame"],
     version: "3.0",
-    author: "Dipto",
+    author: "N1SA9",
     countDown: 0,
     role: 0,
     description: {
@@ -26,6 +26,7 @@ module.exports = {
     const { country, attempts } = Reply;
     const maxAttempts = 5;
     if (event.type == "message_reply") {
+      if (typeof event.body !== "string") return; // non-text reply (sticker/photo etc.)
       const reply = event.body.toLowerCase();
       const getCoin = 2 * 120.5;
       const getExp = 1 * 121;

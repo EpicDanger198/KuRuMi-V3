@@ -2,7 +2,7 @@ module.exports = {
  config: {
 	 name: "fuck",
 	 version: "1.0",
-	 author: "AceGun",
+	 author: "N1SA9",
 	 countDown: 5,
 	 role: 0,
 	 shortDescription: "no prefix",

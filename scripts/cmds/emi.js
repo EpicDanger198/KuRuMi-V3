@@ -10,7 +10,7 @@ module.exports = {
     name: "emi",
     aliases: [],
     version: "6.9.0",
-    author: "dipto",
+    author: "N1SA9",
     countDown: 10,
     role: 0,
     shortDescription: "Image Genarator",

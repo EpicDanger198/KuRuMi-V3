@@ -24,10 +24,95 @@ function isURL(str) {
 	}
 }
 
+// pastebin, github blob, gist সব কে raw link বানায়
+function normalizeUrl(input) {
+	const u = new URL(input.trim());
+	const host = u.hostname.replace(/^www\./, "");
+
+	if (host == "pastebin.com" && !u.pathname.startsWith("/raw/"))
+		return `https://pastebin.com/raw${u.pathname.replace(/\/$/, "")}`;
+
+	if (host == "github.com") {
+		const m = u.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+		if (m)
+			return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+	}
+
+	if (host == "gist.github.com" && !u.pathname.endsWith("/raw"))
+		return `https://gist.githubusercontent.com${u.pathname.replace(/\/$/, "")}/raw`;
+
+	return u.href;
+}
+
+// ———————————— GITHUB (shared helper: func/githubSync.js, config.json + env token) ———————————— //
+const { githubSaveFile, githubDeleteFile } = require("../../func/githubSync.js");
+
+async function githubSave(fileName, content) {
+	return githubSaveFile(`scripts/cmds/${fileName}`, content, `install ${fileName}`);
+}
+
+async function githubDelete(fileName) {
+	return githubDeleteFile(`scripts/cmds/${fileName}`, `delete ${fileName}`);
+}
+
+// command file মুছে ফেলা এবং সব registry থেকে সরানো
+function removeScript(fileName) {
+	const KuRuMiV3 = global.KuRuMiV3;
+	const pathCommand = path.normalize(`${process.cwd()}/scripts/cmds/${fileName}`);
+	try {
+		if (!fs.existsSync(pathCommand))
+			throw new Error(`File "${fileName}" not found`);
+
+		let command = {};
+		try {
+			command = require(pathCommand);
+		}
+		catch (_) {}
+
+		const commandName = command.config?.name;
+		if (commandName) {
+			for (const list of ["onChat", "onEvent", "onAnyEvent"]) {
+				const idx = KuRuMiV3[list].findIndex(item => item == commandName);
+				if (idx != -1)
+					KuRuMiV3[list].splice(idx, 1);
+			}
+			const idxFirst = KuRuMiV3.onFirstChat.findIndex(item => item.commandName == commandName);
+			if (idxFirst != -1)
+				KuRuMiV3.onFirstChat.splice(idxFirst, 1);
+
+			KuRuMiV3.commands.delete(commandName);
+
+			let aliases = command.config?.aliases || [];
+			if (typeof aliases == "string")
+				aliases = [aliases];
+			for (const alias of aliases)
+				KuRuMiV3.aliases.delete(alias);
+		}
+
+		const storage = KuRuMiV3.commandFilesPath;
+		const idxStorage = storage.findIndex(item => item.filePath == pathCommand);
+		if (idxStorage != -1)
+			storage.splice(idxStorage, 1);
+
+		delete require.cache[require.resolve(pathCommand)];
+		fs.unlinkSync(pathCommand);
+
+		configCommands.commandUnload = (configCommands.commandUnload || []).filter(f => f != fileName);
+		if (commandName && configCommands.envCommands)
+			delete configCommands.envCommands[commandName];
+		fs.writeFileSync(client.dirConfigCommands, JSON.stringify(configCommands, null, 2));
+
+		return { status: "success" };
+	}
+	catch (err) {
+		return { status: "failed", error: err.message };
+	}
+}
+
 module.exports = {
 	config: {
 		name: "cmd",
-		version: "1.17",
+		version: "1.20",
 		author: "N1SA9",
 		countDown: 5,
 		role: 2,
@@ -40,11 +125,13 @@ module.exports = {
 			vi: "   {pn} load <tên file lệnh>"
 				+ "\n   {pn} loadAll"
 				+ "\n   {pn} install <url> <tên file lệnh>: Tải xuống và cài đặt một tệp lệnh từ một url, url là đường dẫn đến tệp lệnh (raw)"
-				+ "\n   {pn} install <tên file lệnh> <code>: Tải xuống và cài đặt một tệp lệnh từ một code, code là mã của lệnh",
+				+ "\n   {pn} install <tên file lệnh> <code>: Tải xuống và cài đặt một tệp lệnh từ một code, code là mã của lệnh"
+				+ "\n   {pn} delete <tên file lệnh>: Xóa tệp lệnh (react để xác nhận)",
 			en: "   {pn} load <command file name>"
 				+ "\n   {pn} loadAll"
 				+ "\n   {pn} install <url> <command file name>: Download and install a command file from a url, url is the path to the file (raw)"
 				+ "\n   {pn} install <command file name> <code>: Download and install a command file from a code, code is the code of the command"
+				+ "\n   {pn} delete <command file name>: Delete a command file (react to confirm)"
 		}
 	},
 
@@ -64,12 +151,19 @@ module.exports = {
 			missingFileNameInstall: "⚠️ | Vui lòng nhập vào tên file để lưu lệnh (đuôi .js)",
 			invalidUrl: "⚠️ | Vui lòng nhập vào url hợp lệ",
 			invalidUrlOrCode: "⚠️ | Không thể lấy được mã lệnh",
+			fetchError: "❌ | Tải xuống thất bại: %1",
 			alreadExist: "⚠️ | File lệnh đã tồn tại, bạn có chắc chắn muốn ghi đè lên file lệnh cũ không?\nThả cảm xúc bất kì vào tin nhắn này để tiếp tục",
 			installed: "✅ | Đã cài đặt command \"%1\" thành công, file lệnh được lưu tại %2",
 			installedError: "❌ | Cài đặt command \"%1\" thất bại với lỗi\n%2: %3",
 			missingFile: "⚠️ | Không tìm thấy tệp lệnh \"%1\"",
 			invalidFileName: "⚠️ | Tên tệp lệnh không hợp lệ",
-			unloadedFile: "✅ | Đã unload lệnh \"%1\""
+			unloadedFile: "✅ | Đã unload lệnh \"%1\"",
+			missingFileNameDelete: "⚠️ | Vui lòng nhập tên file lệnh bạn muốn xóa",
+			cantDeleteSelf: "⚠️ | Không thể xóa cmd.js",
+			deleteConfirm: "🗑️ | Bạn có chắc muốn xóa file \"%1\" không?\nThả cảm xúc bất kì vào tin nhắn này để xác nhận",
+			deleted: "✅ | Đã xóa file lệnh \"%1\"",
+			deleteError: "❌ | Xóa file \"%1\" thất bại: %2",
+			githubSaveError: "⚠️ | Đã lưu local nhưng GitHub sync lỗi: %1"
 		},
 		en: {
 			missingFileName: "⚠️ | Please enter the command name you want to reload",
@@ -86,12 +180,19 @@ module.exports = {
 			missingFileNameInstall: "⚠️ | Please enter the file name to save the command (with .js extension)",
 			invalidUrl: "⚠️ | Please enter a valid url",
 			invalidUrlOrCode: "⚠️ | Unable to get command code",
+			fetchError: "❌ | Download failed: %1",
 			alreadExist: "⚠️ | The command file already exists, are you sure you want to overwrite the old command file?\nReact to this message to continue",
 			installed: "✅ | Installed command \"%1\" successfully, the command file is saved at %2",
 			installedError: "❌ | Failed to install command \"%1\" with error\n%2: %3",
 			missingFile: "⚠️ | Command file \"%1\" not found",
 			invalidFileName: "⚠️ | Invalid command file name",
-			unloadedFile: "✅ | Unloaded command \"%1\""
+			unloadedFile: "✅ | Unloaded command \"%1\"",
+			missingFileNameDelete: "⚠️ | Please enter the command file name you want to delete",
+			cantDeleteSelf: "⚠️ | You cannot delete cmd.js",
+			deleteConfirm: "🗑️ | Are you sure you want to delete \"%1\"?\nReact to this message to confirm",
+			deleted: "✅ | Deleted command file \"%1\"",
+			deleteError: "❌ | Failed to delete \"%1\": %2",
+			githubSaveError: "⚠️ | Saved locally but GitHub sync failed: %1"
 		}
 	},
 
@@ -178,30 +279,41 @@ module.exports = {
 				global.utils.log.dev("install", "url", url);
 				if (!fileName || !fileName.endsWith(".js"))
 					return message.reply(getLang("missingFileNameInstall"));
+				if (!isURL(url))
+					return message.reply(getLang("invalidUrl"));
 
 				const domain = getDomain(url);
 				if (!domain)
 					return message.reply(getLang("invalidUrl"));
 
-				if (domain == "pastebin.com") {
-					const regex = /https:\/\/pastebin\.com\/(?!raw\/)(.*)/;
-					if (url.match(regex))
-						url = url.replace(regex, "https://pastebin.com/raw/$1");
-					if (url.endsWith("/"))
-						url = url.slice(0, -1);
+				url = normalizeUrl(url);
+
+				let res;
+				try {
+					res = await axios.get(url, {
+						responseType: "text",
+						timeout: 20000,
+						maxRedirects: 5,
+						headers: { "User-Agent": "Mozilla/5.0 (KuRuMi-V3)", "Accept": "text/plain, */*" },
+						transformResponse: [d => d]
+					});
 				}
-				else if (domain == "github.com") {
-					const regex = /https:\/\/github\.com\/(.*)\/blob\/(.*)/;
-					if (url.match(regex))
-						url = url.replace(regex, "https://raw.githubusercontent.com/$1/$2");
+				catch (err) {
+					const reason = err.response?.status ? `HTTP ${err.response.status}` : err.message;
+					return message.reply(getLang("fetchError", reason));
 				}
 
-				rawCode = (await axios.get(url)).data;
+				rawCode = typeof res.data == "string" ? res.data : String(res.data ?? "");
 
-				if (domain == "savetext.net") {
+				if (domain.replace(/^www\./, "") == "savetext.net") {
 					const $ = cheerio.load(rawCode);
 					rawCode = $("#content").text();
 				}
+
+				if (/^\s*<(!doctype\s+html|html)/i.test(rawCode))
+					return message.reply(getLang("invalidUrlOrCode"));
+
+				rawCode = rawCode.replace(/^\uFEFF/, "");
 			}
 			else {
 				global.utils.log.dev("install", "code", args.slice(1).join(" "));
@@ -217,7 +329,7 @@ module.exports = {
 					return message.reply(getLang("missingFileNameInstall"));
 			}
 
-			if (!rawCode)
+			if (!rawCode || !rawCode.trim())
 				return message.reply(getLang("invalidUrlOrCode"));
 
 			if (fs.existsSync(path.join(__dirname, fileName)))
@@ -235,10 +347,44 @@ module.exports = {
 				});
 			else {
 				const infoLoad = loadScripts("cmds", fileName, log, configCommands, api, threadModel, userModel, dashBoardModel, globalModel, threadsData, usersData, dashBoardData, globalData, getLang, rawCode);
-				infoLoad.status == "success" ?
-					message.reply(getLang("installed", infoLoad.name, path.join(__dirname, fileName).replace(process.cwd(), ""))) :
+				if (infoLoad.status == "success") {
+					message.reply(getLang("installed", infoLoad.name, path.join(__dirname, fileName).replace(process.cwd(), "")));
+					try {
+						await githubSave(fileName, fs.readFileSync(path.join(__dirname, fileName), "utf8"));
+					}
+					catch (e) {
+						console.error("GitHub save error:", e.response?.data || e.message);
+						message.reply(getLang("githubSaveError", e.response?.data?.message || e.message));
+					}
+				}
+				else
 					message.reply(getLang("installedError", infoLoad.name, infoLoad.error.name, infoLoad.error.message));
 			}
+		}
+		else if (args[0] == "delete" || args[0] == "del") {
+			let fileName = args[1];
+			if (!fileName)
+				return message.reply(getLang("missingFileNameDelete"));
+			if (!fileName.endsWith(".js"))
+				fileName += ".js";
+			if (path.basename(fileName) != fileName)
+				return message.reply(getLang("invalidFileName"));
+			if (fileName == "cmd.js")
+				return message.reply(getLang("cantDeleteSelf"));
+			if (!fs.existsSync(path.join(__dirname, fileName)))
+				return message.reply(getLang("missingFile", fileName));
+
+			return message.reply(getLang("deleteConfirm", fileName), (err, info) => {
+				global.KuRuMiV3.onReaction.set(info.messageID, {
+					commandName,
+					messageID: info.messageID,
+					type: "delete",
+					author: event.senderID,
+					data: {
+						fileName
+					}
+				});
+			});
 		}
 		else
 			message.SyntaxError();
@@ -246,12 +392,38 @@ module.exports = {
 
 	onReaction: async function ({ Reaction, message, event, api, threadModel, userModel, dashBoardModel, globalModel, threadsData, usersData, dashBoardData, globalData, getLang }) {
 		const { loadScripts } = global.utils;
-		const { author, data: { fileName, rawCode } } = Reaction;
+		const { author, type, data: { fileName, rawCode } } = Reaction;
 		if (event.userID != author)
 			return;
+
+		if (type == "delete") {
+			try {
+				await githubDelete(fileName);
+			}
+			catch (e) {
+				console.error("GitHub delete error:", e.response?.data || e.message);
+				message.reply(getLang("githubSaveError", e.response?.data?.message || e.message));
+			}
+			const result = removeScript(fileName);
+			return message.reply(
+				result.status == "success" ?
+					getLang("deleted", fileName) :
+					getLang("deleteError", fileName, result.error)
+			);
+		}
+
 		const infoLoad = loadScripts("cmds", fileName, log, configCommands, api, threadModel, userModel, dashBoardModel, globalModel, threadsData, usersData, dashBoardData, globalData, getLang, rawCode);
-		infoLoad.status == "success" ?
-			message.reply(getLang("installed", infoLoad.name, path.join(__dirname, fileName).replace(process.cwd(), ""))) :
+		if (infoLoad.status == "success") {
+			message.reply(getLang("installed", infoLoad.name, path.join(__dirname, fileName).replace(process.cwd(), "")));
+			try {
+				await githubSave(fileName, fs.readFileSync(path.join(__dirname, fileName), "utf8"));
+			}
+			catch (e) {
+				console.error("GitHub save error:", e.response?.data || e.message);
+				message.reply(getLang("githubSaveError", e.response?.data?.message || e.message));
+			}
+		}
+		else
 			message.reply(getLang("installedError", infoLoad.name, infoLoad.error.name, infoLoad.error.message));
 	}
 };
@@ -262,10 +434,6 @@ const spinner = "\\|/-";
 let count = 0;
 
 function loadScripts(folder, fileName, log, configCommands, api, threadModel, userModel, dashBoardModel, globalModel, threadsData, usersData, dashBoardData, globalData, getLang, rawCode) {
-	// global.KuRuMiV3[folderModules == "cmds" ? "commandFilesPath" : "eventCommandsFilesPath"].push({
-	// 	filePath: pathCommand,
-	// 	commandName: [commandName, ...validAliases]
-	// });
 	const storageCommandFilesPath = global.KuRuMiV3[folder == "cmds" ? "commandFilesPath" : "eventCommandsFilesPath"];
 
 	try {
@@ -287,7 +455,6 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 			setMap = "eventCommands";
 			commandType = "event command";
 		}
-		// const pathCommand = path.normalize(path.normalize(process.cwd() + `/${folder}/${fileName}.js`));
 		let pathCommand;
 		if (process.env.NODE_ENV == "development") {
 			const devPath = path.normalize(process.cwd() + `/scripts/${folder}/${fileName}.dev.js`);
@@ -307,9 +474,6 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 				.map(p => p.match(/[`'"]([^`'"]+)[`'"]/)[1])
 				.filter(p => p.indexOf("/") !== 0 && p.indexOf("./") !== 0 && p.indexOf("../") !== 0 && p.indexOf(__dirname) !== 0);
 			for (let packageName of allPackage) {
-				// @user/abc => @user/abc
-				// @user/abc/dist/xyz.js => @user/abc
-				// @user/abc/dist/xyz => @user/abc
 				if (packageName.startsWith('@'))
 					packageName = packageName.split('/').slice(0, 2).join('/');
 				else
@@ -326,11 +490,11 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 							}, 80);
 							execSync(`npm install ${packageName} --save`, { stdio: "pipe" });
 							clearInterval(wating);
-							process.stderr.clearLine();
+							if (process.stderr.clearLine) process.stderr.clearLine();
 						}
 						catch (error) {
 							clearInterval(wating);
-							process.stderr.clearLine();
+							if (process.stderr.clearLine) process.stderr.clearLine();
 							throw new Error(`Can't install package ${packageName}`);
 						}
 					}
@@ -341,12 +505,13 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 		const oldCommand = require(pathCommand);
 		const oldCommandName = oldCommand?.config?.name;
 		// —————————————— CHECK COMMAND EXIST ——————————————— //
-		if (!oldCommandName) {
-			if (KuRuMiV3[setMap].get(oldCommandName)?.location != pathCommand)
-				throw new Error(`${commandType} name "${oldCommandName}" is already exist in command "${removeHomeDir(KuRuMiV3[setMap].get(oldCommandName)?.location || "")}"`);
+		if (oldCommandName) {
+			const existing = KuRuMiV3[setMap].get(oldCommandName);
+			if (existing && existing.location != pathCommand)
+				throw new Error(`${commandType} name "${oldCommandName}" is already exist in command "${removeHomeDir(existing.location || "")}"`);
 		}
 		// ————————————————— CHECK ALIASES ————————————————— //
-		if (oldCommand.config.aliases) {
+		if (oldCommand.config?.aliases) {
 			let oldAliases = oldCommand.config.aliases;
 			if (typeof oldAliases == "string")
 				oldAliases = [oldAliases];
@@ -355,10 +520,6 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 		}
 		// ——————————————— DELETE OLD COMMAND ——————————————— //
 		delete require.cache[require.resolve(pathCommand)];
-		// —————————————————————————————————————————————————— //
-
-
-
 		// ———————————————— GET NEW COMMAND ———————————————— //
 		const command = require(pathCommand);
 		command.location = pathCommand;
@@ -374,7 +535,7 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 			allOnChat.splice(indexOnChat, 1);
 
 		// Check onFirstChat function
-		const indexOnFirstChat = allOnChat.findIndex(item => item == oldCommandName);
+		const indexOnFirstChat = allOnFirstChat.findIndex(item => item.commandName == oldCommandName);
 		let oldOnFirstChat;
 		if (indexOnFirstChat != -1) {
 			oldOnFirstChat = allOnFirstChat[indexOnFirstChat];
@@ -416,14 +577,12 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 			}
 		}
 		// ————————————————— CHECK ENVCONFIG ————————————————— //
-		// env Global
 		if (envGlobal) {
 			if (typeof envGlobal != "object" || Array.isArray(envGlobal))
 				throw new Error("envGlobal must be an object");
 			for (const key in envGlobal)
 				configCommands.envGlobal[key] = envGlobal[key];
 		}
-		// env Config
 		if (envConfig && typeof envConfig == "object" && !Array.isArray(envConfig)) {
 			if (!configCommands[typeEnvCommand][scriptName])
 				configCommands[typeEnvCommand][scriptName] = {};
@@ -437,7 +596,6 @@ function loadScripts(folder, fileName, log, configCommands, api, threadModel, us
 		if (findIndex != -1)
 			configCommands[keyUnloadCommand].splice(findIndex, 1);
 		fs.writeFileSync(client.dirConfigCommands, JSON.stringify(configCommands, null, 2));
-
 
 		if (command.onChat)
 			allOnChat.push(scriptName);
@@ -504,7 +662,6 @@ function unloadScripts(folder, fileName, configCommands, getLang) {
 	const indexOnAnyEvent = allOnAnyEvent.findIndex(item => item == commandName);
 	if (indexOnAnyEvent != -1)
 		allOnAnyEvent.splice(indexOnAnyEvent, 1);
-	// ————————————————— CHECK ALIASES ————————————————— //
 	if (command.config.aliases) {
 		let aliases = command.config?.aliases || [];
 		if (typeof aliases == "string")

@@ -5,7 +5,7 @@ module.exports = {
     version: "1.0",
     role: 1,
     premium: true,
-    author: "Dipto",
+    author: "N1SA9",
     Description: "Get a fake chat of user",
     category: "system",
     countDown: 10,

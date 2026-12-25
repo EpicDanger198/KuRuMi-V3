@@ -5,7 +5,7 @@ module.exports = {
     name: "device",
     aliases: ["device, android"],
     version: "1.0",
-    author: "𝐀𝐒𝐈𝐅 𝐱𝟔𝟗",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: { 

@@ -11,6 +11,7 @@ const config = {
   version: "2.0",
   author: "Dipto",
   credits: "Dipto",
+  role: 0,
   description: "Auto download video from tiktok, facebook, Instagram, YouTube, and more",
   category: "media",
   commandCategory: "media",

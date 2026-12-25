@@ -1,19 +1,4 @@
 const axios = require("axios");
-const __X = ["TjFTQTk="];
-function __getAuthor() {
-  return Buffer.from(__X.join(""), "base64").toString("utf-8");
-}
-
-function __lock(api, event) {
-  if (module.exports.config.author !== __getAuthor()) {
-    return api.sendMessage(
-      "⚠️ This command is locked!\n👑 Author: N1SA9",
-      event.threadID,
-      event.messageID
-    );
-  }
-  return true;
-}
 
 module.exports = {
   config: {
@@ -30,10 +15,6 @@ module.exports = {
   },
 
   onStart: async function ({ api, event, args }) {
-
-    const lock = __lock(api, event);
-    if (lock !== true) return;
-
     const bitlyToken = global.KuRuMiV3.config.bitly_token;
 
     if (!bitlyToken) {

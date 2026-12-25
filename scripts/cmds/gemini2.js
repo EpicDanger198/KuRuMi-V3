@@ -23,6 +23,7 @@ module.exports.onReply = async function ({ api, event, Reply }) {
   if (author != event.senderID) return;
   const uid = event.senderID;
   if (event.type == "message_reply") {
+    if (typeof event.body !== "string") return; // non-text reply (sticker/photo etc.)
     const reply = event.body.toLowerCase();
     if (isNaN(reply)) {
       const response = await axios.get(

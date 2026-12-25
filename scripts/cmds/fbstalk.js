@@ -1,5 +1,4 @@
-const fs = require("fs");
-const request = require("request");
+const axios = require("axios");
 
 
 function convert(time) {
@@ -16,7 +15,7 @@ function convert(time) {
 
 const headers = {
 	"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 12_0 like) Version/12.0 eWebKit/605.1.15 (KHTML, like Gecko) Version/12.0 Mobile/15E148 Safari/604.1",
-	"accept": "application/json, text/plain, /"
+	"accept": "application/json, text/plain, */*"
 };
 
 module.exports = {
@@ -24,7 +23,7 @@ module.exports = {
 		name: "fbstalk",
 		aliases: ["fbstalk"],
 		version: "1.0",
-		author: "Deku X kshitiz",
+		author: "N1SA9",
 		countDown: 5,
 		role: 0,
 		shortDescription: "Get info using uid/mention/reply to a message",
@@ -38,64 +37,44 @@ module.exports = {
 	},
 
 	onStart: async function ({ api, event, args }) {
-		let path = __dirname + `/cache/info.png`;
-		const token = "EAAGNO4a7r2wBO8ZAtzV0tSWkb8TX8YTnX2yW9vqi7NZAOkb58OzSYLZCOnEdebxIGuZBQrjFk6NqoLgcFUk0KPnatBY1gZBo2NGnNK3Y4MbIJlmYT6dyylzvZCxkZCZBERwxEclUyRIE07fJHwnHJmhZCbNC1f8nuboFt8vQpIOdb7fORwogidPT3uZB41MgZDZD"; // Replace with your Facebook access token
+		const token = process.env.FACEBOOK_ACCESS_TOKEN;
+		if (!token)
+			return api.sendMessage("Set FACEBOOK_ACCESS_TOKEN in the service environment to use this command.", event.threadID, event.messageID);
 
-		let id;
-		if (args.join().includes('@')) {
-			id = Object.keys(event.mentions)[0];
-		} else {
-			id = args[0] || event.senderID;
-		}
-
-		if (event.type === "message_reply") {
-			id = event.messageReply.senderID;
-		}
+		const id = event.messageReply?.senderID
+			|| Object.keys(event.mentions || {})[0]
+			|| args[0]
+			|| event.senderID;
 
 		try {
-			const resp = await axios.get(`https://graph.facebook.com/${id}?fields=id,is_verified,cover,created_time,work,hometown,username,link,name,locale,location,about,website,birthday,gender,relationship_status,significant_other,quotes,first_name,subscribers.limit(0)&access_token=${token}`, { headers });
+			const { data } = await axios.get(`https://graph.facebook.com/${encodeURIComponent(id)}`, {
+				params: {
+					fields: "id,name,first_name,link,created_time,gender,relationship_status,birthday,subscribers.limit(0)",
+					access_token: token
+				},
+				headers
+			});
+			const avatar = await axios.get(`https://graph.facebook.com/${encodeURIComponent(id)}/picture`, {
+				params: { width: 1500, height: 1500, access_token: token },
+				responseType: "stream"
+			});
 
-			const name = resp.data.name;
-			const link_profile = resp.data.link;
-			const uid = resp.data.id;
-			const first_name = resp.data.first_name;
-			const username = resp.data.username || "No data!";
-			const created_time = convert(resp.data.created_time);
-			const web = resp.data.website || "No data!";
-			const gender = resp.data.gender;
-			const relationship_status = resp.data.relationship_status || "No data!";
-			const love = resp.data.significant_other || "No data!";
-			const bday = resp.data.birthday || "No data!";
-			const follower = resp.data.subscribers.summary.total_count || "No data!";
-			const is_verified = resp.data.is_verified;
-			const quotes = resp.data.quotes || "No data!";
-			const about = resp.data.about || "No data!";
-			const locale = resp.data.locale || "No data!";
-			const hometown = !!resp.data.hometown ? resp.data.hometown.name : "No Hometown";
-			const cover = resp.data.cover || "No Cover photo";
-			const avatar = `https://graph.facebook.com/${id}/picture?width=1500&height=1500&access_token=1174099472704185|0722a7d5b5a4ac06b11450f7114eb2e9`;
-
-
-			const cb = function () {
-				api.sendMessage({
-					body: `•——INFORMATION——•
-		Name: ${name}
-		First name: ${first_name}
-		Creation Date: ${created_time}
-		Profile link: ${link_profile}
-		Gender: ${gender}
-		Relationship Status: ${relationship_status}
-		Birthday: ${bday}
-		Follower(s): ${follower}
-		Hometown: ${hometown}
-		Locale: ${locale}
-		•——END——•`,
-					attachment: fs.createReadStream(path)
-				}, event.threadID, () => fs.unlinkSync(path), event.messageID);
-			};
-			request(encodeURI(avatar)).pipe(fs.createWriteStream(path)).on("close", cb);
+			return api.sendMessage({
+				body: `•——INFORMATION——•
+Name: ${data.name || "No data!"}
+First name: ${data.first_name || "No data!"}
+Creation Date: ${data.created_time ? convert(data.created_time) : "No data!"}
+Profile link: ${data.link || "No data!"}
+Gender: ${data.gender || "No data!"}
+Relationship Status: ${data.relationship_status || "No data!"}
+Birthday: ${data.birthday || "No data!"}
+Follower(s): ${data.subscribers?.summary?.total_count ?? "No data!"}
+•——END——•`,
+				attachment: avatar.data
+			}, event.threadID, event.messageID);
 		} catch (err) {
-			api.sendMessage(`Error: ${err.message}`, event.threadID, event.messageID);
+			console.error("fbstalk error:", err);
+			return api.sendMessage(`Error: ${err.message}`, event.threadID, event.messageID);
 		}
 	}
 };
