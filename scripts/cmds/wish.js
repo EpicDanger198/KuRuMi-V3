@@ -8,7 +8,7 @@ module.exports = {
         name: "wish",
         aliases: ["bwish"],
         version: "1.0",
-        author: "RUBISH",
+        author: "N1SA9",
         countDown: 5,
         role: 0,
         shortDescription: "Wish your friend ",
@@ -39,8 +39,8 @@ module.exports = {
                         body: `
 ┏┓｡･ﾟﾟ･｡｡ﾟ♡🎈🎈
 ┃┗┛ 𝐚𝐩𝐩𝐲•°•♡🎁
-┃┏┓┃　.  𝐛𝐢𝐫𝐭𝐡𝐝𝐚𝐲 🧁🍰
-┗┛┗┛　
+┃┏┓┃ .  𝐛𝐢𝐫𝐭𝐡𝐝𝐚𝐲 🧁🍰
+┗┛┗┛
 
 ╔╦══••✠•❀❀•✠••══╦╗
            ${userName}

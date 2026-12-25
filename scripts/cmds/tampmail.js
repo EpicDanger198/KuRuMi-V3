@@ -4,7 +4,7 @@ module.exports = {
   config: {
     name: "mail",
     version: "1.0",
-    author: "Rishad",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: {

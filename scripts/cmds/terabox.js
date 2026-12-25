@@ -4,7 +4,7 @@ module.exports = {
 	config: {
 		name: "terabox",
 		version: "1.3",
-		author: "𝐀𝐒𝐈𝐅 𝐱𝟔𝟗",
+		author: "N1SA9",
 		countDown: 5,
 		role: 0,
 		shortDescription: {

@@ -1,7 +1,7 @@
 module.exports = {
         config: {
                 name: "vip",
-                aliases: ["premium"],
+                aliases: [],
                 version: "1.0",
                 author: "N1SA9",
                 countDown: 5,

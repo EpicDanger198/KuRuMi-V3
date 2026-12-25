@@ -10,7 +10,7 @@ module.exports = {
     aliases: ["bro"],
     version: "1.5",
     role: 0,
-    author: "AceGun",
+    author: "N1SA9",
     countDown: 5,
     shortDescription: "",
     longDescription: "Find your favorite song lyrics, music, or video",

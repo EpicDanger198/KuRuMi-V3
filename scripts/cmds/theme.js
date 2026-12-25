@@ -1,11 +1,88 @@
 const { getStreamFromURL } = global.utils;
 
+// ---------- helpers (kurumi-fca compatible) ----------
+
+// Error object from kurumi-fca is often { error, originalError } (no .message)
+function errText(e) {
+  if (!e) return "Unknown error";
+  if (typeof e === "string") return e;
+  return e.error || e.message || e.originalError || JSON.stringify(e);
+}
+
+// Generate AI themes: kurumi-fca uses api.metaTheme, other FCAs use api.createThemeAI
+async function generateThemes(api, prompt, numThemes) {
+  if (typeof api.metaTheme === "function") {
+    const res = await api.metaTheme(prompt, { numThemes });
+    return Array.isArray(res?.themes) ? res.themes : (res ? [res] : []);
+  }
+  if (typeof api.createThemeAI === "function") {
+    const res = await api.createThemeAI(prompt);
+    return Array.isArray(res) ? res : (res ? [res] : []);
+  }
+  throw new Error("Your FCA has no AI theme function (metaTheme / createThemeAI)");
+}
+
+// Turn any theme object shape into { id, label, images[] }
+function normalizeTheme(t) {
+  const pick = (o) => (!o ? null : typeof o === "string" ? o : o.uri || o.url || null);
+
+  const id = t.themeId || t.id;
+  const gradient = t.colors?.gradient || t.gradient_colors;
+  const label =
+    t.name ||
+    t.accessibility_label ||
+    (Array.isArray(gradient) && gradient.length ? gradient.join(" → ") : null) ||
+    t.primary_color ||
+    "AI Generated";
+
+  const images = [];
+  const bg = t.backgroundImage || t.images?.background || pick(t.background_asset?.image);
+  if (bg) images.push(bg);
+  if (!images.length) {
+    const light = pick(t.preview_image_urls?.light_mode);
+    const dark = pick(t.preview_image_urls?.dark_mode);
+    if (light) images.push(light);
+    if (dark && dark !== light) images.push(dark);
+  }
+  if (!images.length) {
+    const alt = (t.alternativeThemes || t.alternative_themes || [])
+      .map((a) => a.backgroundImage || pick(a.background_asset?.image))
+      .find(Boolean);
+    if (alt) images.push(alt);
+  }
+  if (!images.length) {
+    const icon = t.iconImage || pick(t.icon_asset?.image);
+    if (icon) images.push(icon);
+  }
+  return { id, label, images };
+}
+
+// Apply theme: setThreadTheme (MQTT, works for AI themes) -> fallback changeThreadColor
+async function applyTheme(api, themeId, threadID) {
+  if (typeof api.setThreadTheme === "function") {
+    try {
+      await api.setThreadTheme(threadID, String(themeId));
+      return;
+    } catch (e) {
+      console.error("setThreadTheme failed, falling back:", errText(e));
+    }
+  }
+  await api.changeThreadColor(String(themeId), threadID);
+}
+
+// Theme details by ID: getThreadTheme (kurumi-fca) or fetchThemeData (others)
+async function getThemeDetails(api, themeId) {
+  if (typeof api.getThreadTheme === "function") return api.getThreadTheme(themeId);
+  if (typeof api.fetchThemeData === "function") return api.fetchThemeData(themeId);
+  return null;
+}
+
 module.exports = {
   config: {
     name: "theme",
     aliases: ["aitheme", "changetheme"],
-    version: "2.0",
-    author: "N-K",
+    version: "2.1",
+    author: "N1SA9",
     countDown: 5,
     role: 1,
     description: {
@@ -74,273 +151,162 @@ module.exports = {
 
   onStart: async function ({ args, message, event, api, getLang, commandName }) {
     const command = args[0];
-    
+
+    // ---- theme id ----
     if (command === "id") {
       try {
         const threadInfo = await api.getThreadInfo(event.threadID);
         const themeId = threadInfo?.threadTheme?.id || threadInfo?.color || "Unknown";
         return message.reply(`~_~: Current Theme ID: ${themeId}`);
       } catch (error) {
-        return message.reply(getLang("error", error.message || error));
+        return message.reply(getLang("error", errText(error)));
       }
     }
-    
+
+    // ---- theme apply <ID> ----
     if (command === "apply" || command === "set") {
       const themeId = args[1];
-      
-      if (!themeId) {
-        return message.reply(getLang("missingThemeId"));
-      }
+      if (!themeId) return message.reply(getLang("missingThemeId"));
 
       try {
         message.reply(getLang("applyingById", themeId));
-        await api.changeThreadColor(themeId, event.threadID);
+        await applyTheme(api, themeId, event.threadID);
         return message.reply(getLang("appliedById", themeId));
       } catch (error) {
-        return message.reply(getLang("applyError", error.message || error));
+        return message.reply(getLang("applyError", errText(error)));
       }
     }
 
     const prompt = args.join(" ");
 
+    // ---- theme (show current) ----
     if (!prompt) {
       try {
         message.reply(getLang("fetchingCurrent"));
-        
+
         const threadInfo = await api.getThreadInfo(event.threadID);
         const theme = threadInfo.threadTheme;
-        if (!theme) {
-          return message.reply(getLang("noCurrentTheme"));
-        }
-        
+        if (!theme) return message.reply(getLang("noCurrentTheme"));
+
         const themeId = theme.id || theme.theme_fbid || "Unknown";
         let colorInfo = threadInfo.color || theme.accessibility_label || "Unknown";
-        
         const attachments = [];
-        
-        const extractUrl = (obj) => {
-          if (!obj) return null;
-          if (typeof obj === 'string') return obj;
-          return obj.uri || obj.url || null;
-        };
 
         try {
-          console.log("Fetching theme details for ID:", themeId);
-          const currentThemeData = await api.fetchThemeData(themeId);
-          console.log("Theme data fetched:", JSON.stringify(currentThemeData, null, 2));
-          
-          if (currentThemeData) {
-            if (currentThemeData.name) colorInfo = currentThemeData.name;
-            
-            let imageUrls = [];
-            
-            if (currentThemeData.backgroundImage) {
-              const bgUrl = extractUrl(currentThemeData.backgroundImage);
-              console.log(`Current theme background URL: ${bgUrl}`);
-              if (bgUrl) {
-                imageUrls.push({ url: bgUrl, name: "current_theme_preview.png" });
-              }
-            }
-            
-            for (const imgData of imageUrls) {
+          const data = await getThemeDetails(api, themeId);
+          if (data) {
+            if (data.name) colorInfo = data.name;
+            const bg = typeof data.backgroundImage === "string"
+              ? data.backgroundImage
+              : data.backgroundImage?.uri || data.backgroundImage?.url;
+            if (bg) {
               try {
-                const stream = await getStreamFromURL(imgData.url, imgData.name);
-                if (stream) {
-                  console.log(`downloaded: ${imgData.name}`);
-                  attachments.push(stream);
-                }
-              } catch (downloadErr) {
-                console.error(`Failed to download current theme preview: ${imgData.url}`, downloadErr.message);
+                const stream = await getStreamFromURL(bg, "current_theme_preview.png");
+                if (stream) attachments.push(stream);
+              } catch (e) {
+                console.error("Failed to download current theme preview:", errText(e));
               }
             }
           }
         } catch (err) {
-          console.error("Failed to fetch theme previews:", err.message);
+          console.error("Failed to fetch theme details:", errText(err));
         }
-        
-        const messageBody = attachments.length > 0 
+
+        const body = attachments.length
           ? getLang("currentTheme", themeId, colorInfo) + "\n\n" + getLang("showingPreviews")
           : getLang("currentTheme", themeId, colorInfo);
-        
+
         try {
-          return await message.reply({
-            body: messageBody,
-            attachment: attachments.length > 0 ? attachments : undefined
-          });
-        } catch (attachmentError) {
+          return await message.reply({ body, attachment: attachments.length ? attachments : undefined });
+        } catch (e) {
           return message.reply(getLang("currentTheme", themeId, colorInfo));
         }
       } catch (error) {
-        return message.reply(getLang("error", error.message || error));
+        return message.reply(getLang("error", errText(error)));
       }
     }
 
+    // ---- theme <prompt> (generate AI themes) ----
     try {
       message.reply(getLang("generating"));
 
-      const themes = await api.createThemeAI(prompt);
-      
-      console.log("=== THEME DEBUG ===");
-      // The new API returns a single object, not an array
-      const themeArray = Array.isArray(themes) ? themes : [themes];
-      
-      if (!themes || (Array.isArray(themes) && themes.length === 0)) {
-        return message.reply(getLang("noThemes"));
-      }
+      const rawThemes = await generateThemes(api, prompt, 3);
+      const themes = rawThemes.map(normalizeTheme).filter((t) => t.id);
+
+      if (!themes.length) return message.reply(getLang("noThemes"));
 
       let themeList = "";
       const attachments = [];
-      
-      const extractUrl = (obj) => {
-        if (!obj) return null;
-        if (typeof obj === 'string') return obj;
-        if (obj.uri) return obj.uri;
-        if (obj.url) return obj.url;
-        return null;
-      };
-      
-      for (let index = 0; index < themeArray.length; index++) {
-        const theme = themeArray[index];
-        let colorInfo = "AI Generated";
-        
-        if (theme.accessibility_label) {
-          colorInfo = theme.accessibility_label;
-        } else if (theme.gradient_colors && theme.gradient_colors.length > 0) {
-          colorInfo = theme.gradient_colors.join(" → ");
-        } else if (theme.primary_color) {
-          colorInfo = theme.primary_color;
-        }
-        
-        themeList += getLang("themeInfo", index + 1, theme.id, colorInfo) + "\n\n";
-        
-        let imageUrls = [];
-        
-        // Use the structure from createThemeAI.js: theme.background_asset.image.url
-        if (theme.background_asset?.image?.url) {
-          imageUrls.push({ url: theme.background_asset.image.url, name: `theme_${index + 1}_bg.png` });
-        }
-        
-        if (imageUrls.length === 0 && theme.preview_image_urls) {
-          const urls = theme.preview_image_urls;
-          console.log(`Theme ${index + 1} preview_image_urls:`, urls);
-          const lightUrl = extractUrl(urls.light_mode);
-          const darkUrl = extractUrl(urls.dark_mode);
-          console.log(`Theme ${index + 1} extracted URLs - light: ${lightUrl}, dark: ${darkUrl}`);
-          if (lightUrl) imageUrls.push({ url: lightUrl, name: `theme_${index + 1}_light.png` });
-          if (darkUrl && darkUrl !== lightUrl) imageUrls.push({ url: darkUrl, name: `theme_${index + 1}_dark.png` });
-        }
-        
-        if (imageUrls.length === 0 && theme.background_asset?.image) {
-          const bgUrl = extractUrl(theme.background_asset.image);
-          console.log(`Theme ${index + 1} background_asset URL: ${bgUrl}`);
-          if (bgUrl) imageUrls.push({ url: bgUrl, name: `theme_${index + 1}_bg.png` });
-        }
-        
-        if (imageUrls.length === 0 && theme.icon_asset?.image) {
-          const iconUrl = extractUrl(theme.icon_asset.image);
-          console.log(`Theme ${index + 1} icon_asset URL: ${iconUrl}`);
-          if (iconUrl) imageUrls.push({ url: iconUrl, name: `theme_${index + 1}_icon.png` });
-        }
-        
-        if (imageUrls.length === 0 && theme.alternative_themes?.length > 0) {
-          for (const altTheme of theme.alternative_themes) {
-            if (altTheme.background_asset?.image) {
-              const altUrl = extractUrl(altTheme.background_asset.image);
-              console.log(`Theme ${index + 1} alternative theme URL: ${altUrl}`);
-              if (altUrl) {
-                imageUrls.push({ url: altUrl, name: `theme_${index + 1}_alt.png` });
-                break;
-              }
-            }
-          }
-        }
-        
-        console.log(`Theme ${index + 1} total image URLs to download: ${imageUrls.length}`);
-        
-        for (const imgData of imageUrls) {
+
+      for (let i = 0; i < themes.length; i++) {
+        const t = themes[i];
+        themeList += getLang("themeInfo", i + 1, t.id, t.label) + "\n\n";
+
+        for (let j = 0; j < t.images.length; j++) {
           try {
-            console.log(`Downloading: ${imgData.url}`);
-            const stream = await getStreamFromURL(imgData.url, imgData.name);
-            if (stream) {
-              console.log(`downloaded: ${imgData.name}`);
-              attachments.push(stream);
-            } else {
-              console.log(`Stream is null for: ${imgData.name}`);
-            }
+            const stream = await getStreamFromURL(t.images[j], `theme_${i + 1}_${j + 1}.png`);
+            if (stream) attachments.push(stream);
           } catch (err) {
-            console.error(`Failed to download theme preview: ${imgData.url}`, err.message);
+            console.error(`Failed to download theme preview: ${t.images[j]}`, errText(err));
           }
         }
       }
 
-      const replyMessage = getLang("preview", themeArray.length, prompt, themeList.trim());
-      
-      // Try sending with attachments first
-      message.reply({ 
-        body: replyMessage,
-        attachment: attachments.length > 0 ? attachments : undefined
-      }, (err, info) => {
-        if (err) {
-          // If sending with attachments failed, retry without them
-          message.reply(replyMessage, (retryErr, retryInfo) => {
-            if (retryErr) return;
-            global.KuRuMiV3.onReply.set(retryInfo.messageID, {
-              commandName,
-              messageID: retryInfo.messageID,
-              author: event.senderID,
-              themes: themeArray,
-              prompt: prompt
-            });
-          });
-          return;
-        }
-        
-        global.KuRuMiV3.onReply.set(info.messageID, {
-          commandName,
-          messageID: info.messageID,
-          author: event.senderID,
-          themes: themeArray,
-          prompt: prompt
-        });
-      });
+      const replyMessage = getLang("preview", themes.length, prompt, themeList.trim());
+      const replyData = {
+        commandName,
+        author: event.senderID,
+        themes: themes.map((t) => ({ id: t.id, label: t.label })),
+        prompt
+      };
 
+      message.reply(
+        { body: replyMessage, attachment: attachments.length ? attachments : undefined },
+        (err, info) => {
+          if (err) {
+            // retry without images
+            return message.reply(replyMessage, (retryErr, retryInfo) => {
+              if (retryErr) return;
+              global.KuRuMiV3.onReply.set(retryInfo.messageID, { ...replyData, messageID: retryInfo.messageID });
+            });
+          }
+          global.KuRuMiV3.onReply.set(info.messageID, { ...replyData, messageID: info.messageID });
+        }
+      );
     } catch (error) {
-      message.reply(getLang("error", error.message || JSON.stringify(error)));
+      message.reply(getLang("error", errText(error)));
     }
   },
 
   onReply: async function ({ message, Reply, event, api, getLang }) {
     const { author, themes, messageID } = Reply;
-    
-    if (event.senderID !== author) {
-      return message.reply(getLang("notAuthor"));
-    }
 
-    const selection = parseInt(event.body.trim());
-    
+    if (event.senderID !== author) return message.reply(getLang("notAuthor"));
+
+    const selection = parseInt((event.body || "").trim());
     if (isNaN(selection) || selection < 1 || selection > themes.length) {
       return message.reply(getLang("invalidSelection", themes.length));
     }
 
     const selectedTheme = themes[selection - 1];
-    
+
     try {
-      // Get current theme before applying new one
-      const threadInfo = await api.getThreadInfo(event.threadID);
-      const currentTheme = threadInfo.threadTheme;
-      const currentThemeId = currentTheme?.id || currentTheme?.theme_fbid || "Default";
-      const currentColor = threadInfo.color || currentTheme?.accessibility_label || "Default";
-      
+      let currentThemeId = "Default";
+      let currentColor = "Default";
+      try {
+        const threadInfo = await api.getThreadInfo(event.threadID);
+        const cur = threadInfo.threadTheme;
+        currentThemeId = cur?.id || cur?.theme_fbid || "Default";
+        currentColor = threadInfo.color || cur?.accessibility_label || "Default";
+      } catch (e) { /* not critical */ }
+
       message.reply(getLang("applying"));
-      await api.changeThreadColor(selectedTheme.id, event.threadID);
-      
-      // Show previous theme info with success message
-      const successMsg = getLang("applied") + "\n\n" + getLang("previousTheme", currentThemeId, currentColor);
-      message.reply(successMsg);
-      
-      api.unsendMessage(messageID);
+      await applyTheme(api, selectedTheme.id, event.threadID);
+
+      message.reply(getLang("applied") + "\n\n" + getLang("previousTheme", currentThemeId, currentColor));
+      try { api.unsendMessage(messageID); } catch (e) { /* ignore */ }
     } catch (error) {
-      message.reply(getLang("applyError", error.message || error));
+      message.reply(getLang("applyError", errText(error)));
     }
   }
 };

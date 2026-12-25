@@ -3,7 +3,7 @@ module.exports = {
 		name: "treasure",
 		aliases: ["hunt", "dig"],
 		version: "1.0",
-		author: "NisaN EditZ",
+		author: "N1SA9",
 		countDown: 5,
 		role: 0,
 		description: {

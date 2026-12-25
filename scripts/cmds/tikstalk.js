@@ -12,7 +12,7 @@ module.exports = {
     name: "tikstalk",
     aliases: ["stalktik"],
     version: "1.0",
-    author: "xnil6x",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: "Get TikTok user info",

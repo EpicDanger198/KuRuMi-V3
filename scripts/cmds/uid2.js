@@ -2,7 +2,8 @@ module.exports = {
   config: {
     name: "uid2",
     version: "1.0.0",
-    permission: 0,
+    role: 0, // was "permission" (wrong key name)
+    author: "N1SA9",
     credits: "N1SA9",
     usePrefix: "awto",
     description: "Get user ID + share contact",

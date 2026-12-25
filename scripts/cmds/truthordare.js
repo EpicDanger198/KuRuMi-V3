@@ -27,7 +27,7 @@ module.exports = {
     name: "truthordare",
     aliases: ["tod"],
     version: "1.0",
-    author: "Samir",
+    author: "N1SA9",
     countDown: 0,
     role: 0,
     shortDescription: {

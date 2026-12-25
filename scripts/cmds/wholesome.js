@@ -7,7 +7,7 @@ module.exports = {
     name: "wholesome",
     aliases: ["wsome"],
     version: "1.0",
-    author: "AceGun",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortdescription: "wholesome",

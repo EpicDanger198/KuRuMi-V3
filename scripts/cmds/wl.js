@@ -52,107 +52,111 @@ module.exports = {
       case "add":
       case "-a":
       case "+": {
-        if (args[1] = '+') {
-          let uids = [];
-          if (Object.keys(event.mentions).length > 0)
-            uids = Object.keys(event.mentions);
-          else if (event.messageReply) uids.push(event.messageReply.senderID);
-          else uids = args.filter((arg) => !isNaN(arg));
-          const notWLIds = [];
-          const authorIds = [];
-          for (const uid of uids) {
-            if (config.whiteListMode.whiteListIds.includes(uid))
-              authorIds.push(uid);
-            else notWLIds.push(uid);
-          }
+        const mentionIDs = Object.keys(event.mentions || {});
+        const uids = mentionIDs.length
+          ? mentionIDs
+          : event.messageReply
+            ? [event.messageReply.senderID]
+            : args.filter((arg) => /^\d+$/.test(arg));
+        const uniqueUIDs = [...new Set(uids)];
+        if (!uniqueUIDs.length) return message.reply(getLang("missingIdAdd"));
 
-          config.whiteListMode.whiteListIds.push(...notWLIds);
-          const getNames = await Promise.all(
-            uids.map((uid) =>
-              usersData.getName(uid).then((name) => ({ uid, name }))
-            )
-          );
-          writeFileSync(
-            global.client.dirConfig,
-            JSON.stringify(config, null, 2)
-          );
-          return message.reply(
-            (notWLIds.length > 0
-              ? getLang(
-                  "added",
-                  notWLIds.length,
-                  getNames
-                    .map(
-                      ({ uid, name }) =>
-                        `├‣ 𝚄𝚂𝙴𝚁 𝙽𝙰𝙼𝙴: ${name}\n├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`
-                    )
-                    .join("\n")
-                )
-              : "") +
-              (authorIds.length > 0
-                ? getLang(
-                    "alreadyAdded",
-                    authorIds.length,
-                    authorIds.map((uid) => `├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`).join("\n")
+        const notWLIds = [];
+        const authorIds = [];
+        for (const uid of uniqueUIDs) {
+          if (config.whiteListMode.whiteListIds.includes(uid))
+            authorIds.push(uid);
+          else notWLIds.push(uid);
+        }
+
+        config.whiteListMode.whiteListIds.push(...notWLIds);
+        const getNames = await Promise.all(
+          uniqueUIDs.map((uid) =>
+            usersData.getName(uid).then((name) => ({ uid, name }))
+          )
+        );
+        writeFileSync(
+          global.client.dirConfig,
+          JSON.stringify(config, null, 2)
+        );
+        return message.reply(
+          (notWLIds.length > 0
+            ? getLang(
+                "added",
+                notWLIds.length,
+                getNames
+                  .filter(({ uid }) => notWLIds.includes(uid))
+                  .map(
+                    ({ uid, name }) =>
+                      `├‣ 𝚄𝚂𝙴𝚁 𝙽𝙰𝙼𝙴: ${name}\n├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`
                   )
-                : "")
-          );
-        } else return message.reply(getLang("missingIdAdd"));
+                  .join("\n")
+              )
+            : "") +
+            (authorIds.length > 0
+              ? getLang(
+                  "alreadyAdded",
+                  authorIds.length,
+                  authorIds.map((uid) => `├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`).join("\n")
+                )
+              : "")
+        );
       }
       case "remove":
       case "rm":
       case "-r":
       case "-": {
-        if (args[1] = '-') {
-          let uids = [];
-          if (Object.keys(event.mentions).length > 0)
-            uids = Object.keys(event.mentions)[0];
-          else
-            uids =
-              args.filter((arg) => !isNaN(arg)) || event.messageReply.senderID;
-          const notWLIds = [];
-          const authorIds = [];
-          for (const uid of uids) {
-            if (config.whiteListMode.whiteListIds.includes(uid))
-              authorIds.push(uid);
-            else notWLIds.push(uid);
-          }
-          for (const uid of authorIds)
-            config.whiteListMode.whiteListIds.splice(
-              config.whiteListMode.whiteListIds.indexOf(uid),
-              1
-            );
-          const getNames = await Promise.all(
-            authorIds.map((uid) =>
-              usersData.getName(uid).then((name) => ({ uid, name }))
-            )
+        const mentionIDs = Object.keys(event.mentions || {});
+        const uids = mentionIDs.length
+          ? mentionIDs
+          : event.messageReply
+            ? [event.messageReply.senderID]
+            : args.filter((arg) => /^\d+$/.test(arg));
+        const uniqueUIDs = [...new Set(uids)];
+        if (!uniqueUIDs.length) return message.reply(getLang("missingIdRemove"));
+
+        const notWLIds = [];
+        const authorIds = [];
+        for (const uid of uniqueUIDs) {
+          if (config.whiteListMode.whiteListIds.includes(uid))
+            authorIds.push(uid);
+          else notWLIds.push(uid);
+        }
+        for (const uid of authorIds)
+          config.whiteListMode.whiteListIds.splice(
+            config.whiteListMode.whiteListIds.indexOf(uid),
+            1
           );
-          writeFileSync(
-            global.client.dirConfig,
-            JSON.stringify(config, null, 2)
-          );
-          return message.reply(
-            (authorIds.length > 0
-              ? getLang(
-                  "removed",
-                  authorIds.length,
-                  getNames
-                    .map(
-                      ({ uid, name }) =>
-                        `├‣ 𝚄𝚂𝙴𝚁 𝙽𝙰𝙼𝙴: ${name}\n├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`
-                    )
-                    .join("\n")
-                )
-              : "") +
-              (notWLIds.length > 0
-                ? getLang(
-                    "notAdded",
-                    notWLIds.length,
-                    notWLIds.map((uid) => `├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`).join("\n├\n")
+        const getNames = await Promise.all(
+          authorIds.map((uid) =>
+            usersData.getName(uid).then((name) => ({ uid, name }))
+          )
+        );
+        writeFileSync(
+          global.client.dirConfig,
+          JSON.stringify(config, null, 2)
+        );
+        return message.reply(
+          (authorIds.length > 0
+            ? getLang(
+                "removed",
+                authorIds.length,
+                getNames
+                  .map(
+                    ({ uid, name }) =>
+                      `├‣ 𝚄𝚂𝙴𝚁 𝙽𝙰𝙼𝙴: ${name}\n├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`
                   )
-                : "")
-          );
-        } else return message.reply(getLang("missingIdRemove"));
+                  .join("\n")
+              )
+            : "") +
+            (notWLIds.length > 0
+              ? getLang(
+                  "notAdded",
+                  notWLIds.length,
+                  notWLIds.map((uid) => `├‣ 𝚄𝚂𝙴𝚁 𝙸𝙳: ${uid}`).join("\n├\n")
+                )
+              : "")
+        );
       }
       case "list":
       case "-l": {
@@ -184,8 +188,9 @@ module.exports = {
           indexGetVal = 2;
         }
 
-        if (args[indexGetVal] == "on") value = true;
-        else if (args[indexGetVal] == "off") value = false;
+        if (args[indexGetVal] !== "on" && args[indexGetVal] !== "off")
+          return message.reply("Choose either on or off.");
+        value = args[indexGetVal] === "on";
         if (isSetNoti) {
           config.hideNotiMessage.whiteListMode = !value;
           message.reply(getLang(value ? "turnedOnNoti" : "turnedOffNoti"));
@@ -195,6 +200,7 @@ module.exports = {
         }
 
         writeFileSync(client.dirConfig, JSON.stringify(config, null, 2));
+        break;
       }
       default:
     }

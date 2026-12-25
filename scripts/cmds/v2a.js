@@ -4,9 +4,9 @@ module.exports = {
   config: {
     name: "v2a",
     aliases: ["video2audio"],
-    description: "Convert Video to audio ",
     version: "1.2",
-    author: "dipto",
+    author: "N1SA9",
+    role: 0,
     countDown: 20,
    description: {
       en: "Reply to a video"

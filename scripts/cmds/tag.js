@@ -4,7 +4,7 @@ module.exports = {
     alises:[],
     category: '𝗧𝗔𝗚',
     role: 0,
-    author: 'dipto',
+    author: "N1SA9",
     countDown: 3,
     description: { en: '𝗧𝗮𝗴𝘀 𝗮 𝘂𝘀𝗲𝗿 𝘁𝗼 𝘁𝗵𝗲 𝗽𝗿𝗼𝘃𝗶𝗱𝗲𝗱 𝗻𝗮𝗺𝗲 𝗼𝗿 𝗺𝗲𝘀𝘀𝗮𝗴𝗲 𝗿𝗲𝗽𝗹𝘆.' },
     guide: {

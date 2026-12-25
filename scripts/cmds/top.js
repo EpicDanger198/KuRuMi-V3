@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "topuser",
     version: "1.0",
-    author: "OTINXSANDIP",
+    author: "N1SA9",
     role: 0,
     shortDescription: {
       en: "Top 10 Exp users"

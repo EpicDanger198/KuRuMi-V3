@@ -10,9 +10,9 @@ const baseApiUrl = async () => {
 module.exports = {
   config: {
     name: "tiktokid",
-    aliases: "tikuser",
+    aliases: ["tikuser"],
     version: "6.9.0",
-    author: "dipto",
+    author: "N1SA9",
     countDown: 15,
     role: 0,
     shortDescription: "Displays TikTok video for selection.",

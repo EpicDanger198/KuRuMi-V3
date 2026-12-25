@@ -1,18 +1,14 @@
 const axios = require('axios');
 const yts = require("yt-search");
 
+let _cachedBaseApiUrl = null;
 const baseApiUrl = async () => {
+    if (_cachedBaseApiUrl) return _cachedBaseApiUrl;
     const base = await axios.get(
         `https://raw.githubusercontent.com/Mostakim0978/D1PT0/refs/heads/main/baseApiUrl.json`
     );
-    return base.data.api;
+    return (_cachedBaseApiUrl = base.data.api);
 };
-
-(async () => {
-    global.apis = {
-        diptoApi: await baseApiUrl()
-    };
-})();
 
 async function getStreamFromURL(url, pathName) {
     try {
@@ -43,7 +39,6 @@ const config = {
     credits: "Mesbah Saxx",
     version: "1.0.0",
     role: 0,
-    hasPermssion: 0,
     description: "",
     usePrefix: true,
     prfix: true,
@@ -54,6 +49,7 @@ const config = {
 };
 
 async function onStart({ api, args, event }) {
+    let searchMessage;
     try {
         let videoID;
         const url = args[0];
@@ -61,21 +57,28 @@ async function onStart({ api, args, event }) {
         if (url && (url.includes("youtube.com") || url.includes("youtu.be"))) {
             videoID = getVideoID(url);
             if (!videoID) {
-                await api.sendMessage("Invalid YouTube URL.", event.threadID, event.messageID);
+                return api.sendMessage("Invalid YouTube URL.", event.threadID, event.messageID);
             }
         } else {
-            const songName = args.join(' ');
-            const w = await api.sendMessage(`Searching song "${songName}"... `, event.threadID);
-            const r = await yts(songName);
-            const videos = r.videos.slice(0, 50);
+            const songName = args.join(" ").trim();
+            if (!songName)
+                return api.sendMessage("Provide a YouTube URL or song name.", event.threadID, event.messageID);
 
+            searchMessage = await api.sendMessage(`Searching song "${songName}"... `, event.threadID);
+            const r = await yts(songName);
+            const videos = (r.videos || []).slice(0, 50);
             const videoData = videos[Math.floor(Math.random() * videos.length)];
+            if (!videoData) {
+                await api.unsendMessage(searchMessage.messageID);
+                return api.sendMessage("No matching videos found.", event.threadID, event.messageID);
+            }
             videoID = videoData.videoId;
         }
 
-        const { data: { title, quality, downloadLink } } = await axios.get(`${global.apis.diptoApi}/ytDl3?link=${videoID}&format=mp4`);
+        const { data: { title, quality, downloadLink } } = await axios.get(`${await baseApiUrl()}/ytDl3?link=${videoID}&format=mp4`);
 
-        api.unsendMessage(w.messageID);
+        if (searchMessage)
+            await api.unsendMessage(searchMessage.messageID);
         
         const o = '.php';
         const shortenedLink = (await axios.get(`https://tinyurl.com/api-create${o}?url=${encodeURIComponent(downloadLink)}`)).data;
