@@ -39,7 +39,7 @@ module.exports = {
 
 	onLoad: async function () {
 		if (!fs.existsSync(pathData)) {
-			const res = await axios.get('https://raw.githubusercontent.com/N1SA9EDITZ/KuRuMiV3/main/scripts/cmds/assets/hubble/nasa.json');
+			const res = await axios.get('https://raw.githubusercontent.com/EpicDanger198/KuRuMi-V3/main/scripts/cmds/assets/hubble/nasa.json');
 			fs.writeFileSync(pathData, JSON.stringify(res.data, null, 2));
 		}
 		hubbleData = JSON.parse(fs.readFileSync(pathData));

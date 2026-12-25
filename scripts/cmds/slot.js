@@ -3,7 +3,7 @@ module.exports = {
 		name: "slot",
 		aliases: ["slots", "casino"],
 		version: "1.3",
-		author: "NisaN EditZ",
+		author: "N1SA9",
 		countDown: 5,
 		role: 0,
 		description: {

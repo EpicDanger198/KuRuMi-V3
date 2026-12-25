@@ -2,7 +2,7 @@ module.exports = {
 	config: {
 		name: "react",
 		version: "1.0",
-		author: "Mesbah Saxx",
+		author: "N1SA9",
 		countDown: 5,
 		role: 0,
 		description: {

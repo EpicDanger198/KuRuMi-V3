@@ -21,6 +21,7 @@ module.exports = {
 					+ "\n  + {boxName}:  tên của nhóm chat"
 					+ "\n  + {multiple}: bạn || các bạn"
 					+ "\n  + {session}:  buổi trong ngày"
+				+ "\n\n   {pn} on | off | status: bật, tắt hoặc xem trạng thái tin nhắn chào mừng"
 					+ "\n\n   Ví dụ:"
 					+ "\n    {pn} text Hello {userName}, welcome to {boxName}, chúc {multiple} một ngày mới vui vẻ"
 					+ "\n"
@@ -38,6 +39,7 @@ module.exports = {
 					+ "\n  + {boxName}:  group chat name"
 					+ "\n  + {multiple}: you || you guys"
 					+ "\n  + {session}:  session in day"
+				+ "\n\n   {pn} on | off | status: enable, disable or check welcome message status"
 					+ "\n\n   Example:"
 					+ "\n    {pn} text Hello {userName}, welcome to {boxName}, have a nice day {multiple}"
 					+ "\n"
@@ -78,7 +80,13 @@ module.exports = {
 
 	onStart: async function ({ args, threadsData, message, event, commandName, getLang }) {
 		const { threadID, senderID, body } = event;
-		const { data, settings } = await threadsData.get(threadID);
+		let threadData = await threadsData.get(threadID);
+		if (!threadData) {
+			threadData = await threadsData.create(threadID);
+		}
+		const data = threadData.data || {};
+		const settings = threadData.settings || {};
+		settings.sendWelcomeMessage = settings.sendWelcomeMessage !== false;
 
 		switch (args[0]) {
 			case "text": {
@@ -88,9 +96,7 @@ module.exports = {
 					delete data.welcomeMessage;
 				else
 					data.welcomeMessage = body.slice(body.indexOf(args[0]) + args[0].length).trim();
-				await threadsData.set(threadID, {
-					data
-				});
+				await threadsData.set(threadID, { data });
 				message.reply(data.welcomeMessage ? getLang("edited", data.welcomeMessage) : getLang("reseted"));
 				break;
 			}
@@ -99,17 +105,12 @@ module.exports = {
 					const { welcomeAttachment } = data;
 					if (!welcomeAttachment)
 						return message.reply(getLang("noFile"));
-					try {
-						await Promise.all(data.welcomeAttachment.map(fileId => drive.deleteFile(fileId)));
-						delete data.welcomeAttachment;
-					}
-					catch (e) { }
-					await threadsData.set(threadID, {
-						data
-					});
+					await Promise.allSettled(welcomeAttachment.map(fileId => drive.deleteFile(fileId)));
+					delete data.welcomeAttachment;
+					await threadsData.set(threadID, { data });
 					message.reply(getLang("resetedFile"));
 				}
-				else if (event.attachments.length == 0 && (!event.messageReply || event.messageReply.attachments.length == 0))
+				else if ((event.attachments?.length || 0) == 0 && (!event.messageReply || (event.messageReply.attachments?.length || 0) == 0))
 					return message.reply(getLang("missingFile"), (err, info) => {
 						global.KuRuMiV3.onReply.set(info.messageID, {
 							messageID: info.messageID,
@@ -129,6 +130,10 @@ module.exports = {
 				message.reply(settings.sendWelcomeMessage ? getLang("turnedOn") : getLang("turnedOff"));
 				break;
 			}
+			case "status": {
+				message.reply(settings.sendWelcomeMessage ? getLang("turnedOn") : getLang("turnedOff"));
+				break;
+			}
 			default:
 				message.SyntaxError();
 				break;
@@ -140,15 +145,17 @@ module.exports = {
 		if (senderID != Reply.author)
 			return;
 
-		if (event.attachments.length == 0 && (!event.messageReply || event.messageReply.attachments.length == 0))
+		if ((event.attachments?.length || 0) == 0 && (!event.messageReply || (event.messageReply.attachments?.length || 0) == 0))
 			return message.reply(getLang("missingFile"));
 		saveChanges(message, event, threadID, senderID, threadsData, getLang);
 	}
 };
 
 async function saveChanges(message, event, threadID, senderID, threadsData, getLang) {
-	const { data } = await threadsData.get(threadID);
-	const attachments = [...event.attachments, ...(event.messageReply?.attachments || [])].filter(item => ["photo", 'png', "animated_image", "video", "audio"].includes(item.type));
+	let threadData = await threadsData.get(threadID);
+	if (!threadData) threadData = await threadsData.create(threadID);
+	const data = threadData.data || {};
+	const attachments = [...(event.attachments || []), ...(event.messageReply?.attachments || [])].filter(item => ["photo", "png", "animated_image", "video", "audio"].includes(item.type));
 	if (!data.welcomeAttachment)
 		data.welcomeAttachment = [];
 

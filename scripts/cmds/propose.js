@@ -7,7 +7,7 @@ module.exports = {
         name: "propose",
         aliases: ["propose"],
         version: "1.0",
-        author: "Alfred Marshall",
+        author: "N1SA9",
         countDown: 5,
         role: 0,
         shortDescription: "Purpose Your Beb",

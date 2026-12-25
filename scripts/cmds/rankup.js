@@ -1,5 +1,6 @@
-const deltaNext = global.KuRuMiV3.configCommands.envCommands.rank.deltaNext;
-const expToLevel = exp => Math.floor((1 + Math.sqrt(1 + 8 * exp / deltaNext)) / 2);
+// envCommands.rank may not exist yet on a fresh configCommands.json, so fall back to the envConfig default (5)
+const getDeltaNext = () => global.KuRuMiV3?.configCommands?.envCommands?.rank?.deltaNext ?? 5;
+const expToLevel = exp => Math.floor((1 + Math.sqrt(1 + 8 * exp / getDeltaNext())) / 2);
 const { drive } = global.utils;
 
 module.exports = {

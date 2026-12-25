@@ -1,37 +1,42 @@
 module.exports = {
-  config: {
-    name: "inbox",
-    aliases: ["in"],
-    version: "1.0",
-    author: "Xnxx",
-    countDown: 10,
-    role: 0,
-    shortDescription: {
-      en: " inbox cmd no prefix file "
-    },
-    longDescription: {
-      en: ""
-    },
-    category: "fun",
-    guide: {
-      en: ""
-    }
-  },
-  langs: {
-    en: {
-      gg: ""
-    },
-    id: {
-      gg: ""
-    }
-  },
-  onStart: async function({ api, event, args, message }) {
-    try {
-      const query = encodeURIComponent(args.join(' '));
-      message.reply("✅ 𝚂𝚄𝙲𝙲𝙴𝚂𝚂𝙵𝚄𝙻𝙻𝚈 𝚂𝙴𝙽𝙳 𝙼𝚂𝙶\n\n🔰 𝙿𝙻𝙴𝙰𝚂𝙴 𝙲𝙺 𝚈𝙾𝚄𝚁 𝙸𝙽𝙱𝙾𝚇 𝙾𝚁 𝙼𝚂𝙶 𝚁𝙴𝚀𝚄𝙴𝚂𝚃 𝙱𝙾𝚇", event.threadID);
-      api.sendMessage("✅ 𝚂𝚄𝙲𝙲𝙴𝚂𝚂𝙵𝚄𝙻𝙻𝚈 𝙰𝙻𝙻𝙾𝚆\n🔰 𝙽𝙾𝚆 𝚈𝙾𝚄 𝙲𝙰𝙽 𝚄𝚂𝙴🫠 𝙱𝙾𝚃🫠 𝙷𝙴𝚁𝙴", event.senderID);
-    } catch (error) {
-      console.error("Error bro: " + error);
-    }
-  }
-}
+	config: {
+		name: "inbox",
+		aliases: ["in"],
+		version: "2.0.0",
+		author: "N1SA9",
+		countDown: 5,
+		role: 2,
+		category: "owner",
+		description: "List recent Messenger conversations for bot admins",
+		guide: {
+			en: "{pn} [1-20]"
+		}
+	},
+
+	onStart: async function ({ api, args, message }) {
+		const requestedLimit = args[0] === undefined ? 10 : Number(args[0]);
+		if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 20)
+			return message.reply("Usage: inbox [1-20]");
+		if (typeof api.getThreadList !== "function")
+			return message.reply("❌ The active FCA adapter does not support inbox listing.");
+
+		try {
+			const threads = await api.getThreadList(requestedLimit, null, ["INBOX"]);
+			if (!Array.isArray(threads))
+				throw new Error("The FCA adapter returned an invalid inbox list.");
+			if (!threads.length)
+				return message.reply("📭 No inbox conversations were returned.");
+
+			const lines = threads.map((thread, index) => {
+				const name = String(thread.name || thread.threadID || "Unknown");
+				const isGroup = Boolean(thread.isGroup ?? ((thread.participantIDs || thread.participants || []).length > 2));
+				const snippet = String(thread.snippet || "").replace(/\s+/g, " ").trim();
+				return `${index + 1}. ${name} [${isGroup ? "Group" : "DM"}]${snippet ? `\n   ${snippet.slice(0, 140)}` : ""}`;
+			});
+			return message.reply(`📥 Recent inbox conversations:\n\n${lines.join("\n\n")}`);
+		} catch (error) {
+			console.error("[inbox] failed to list conversations:", error);
+			return message.reply(`❌ Could not load the inbox: ${error.message}`);
+		}
+	}
+};

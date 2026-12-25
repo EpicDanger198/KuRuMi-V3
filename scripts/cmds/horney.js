@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "horny",
     role: 0,
-    author: "Romim",
+    author: "N1SA9",
     countDown: 5,
     longDescription: "Randomvideo",
     category: "randomvideo",

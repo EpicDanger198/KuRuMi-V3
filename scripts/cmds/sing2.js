@@ -1,18 +1,14 @@
 const axios = require('axios');
 const yts = require("yt-search");
 
+let _cachedBaseApiUrl = null;
 const baseApiUrl = async () => {
+    if (_cachedBaseApiUrl) return _cachedBaseApiUrl;
     const base = await axios.get(
         `https://noobs-api-team-url.vercel.app/N1SA9/baseApiUrl.json`
     );
-    return base.data.api;
+    return (_cachedBaseApiUrl = base.data.api);
 };
-
-(async () => {
-    global.apis = {
-        diptoApi: await baseApiUrl()
-    };
-})();
 
 async function getStreamFromURL(url, pathName) {
     try {
@@ -43,7 +39,6 @@ const config = {
     credits: "Mesbah Saxx",
     version: "1.2.0",
     role: 0,
-    hasPermssion: 0,
     description: "",
     usePrefix: true,
     prfix: true,
@@ -74,7 +69,7 @@ async function onStart({ api, args, event }) {
             videoID = videoData.videoId;
         }
 
-        const { data: { title, quality, downloadLink } } = await axios.get(`${global.apis.diptoApi}/ytDl3?link=${videoID}&format=mp3`);
+        const { data: { title, quality, downloadLink } } = await axios.get(`${await baseApiUrl()}/ytDl3?link=${videoID}&format=mp3`);
 
         api.unsendMessage(w.messageID);
         

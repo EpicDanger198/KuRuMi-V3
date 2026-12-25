@@ -5,7 +5,7 @@ module.exports = {
 config: {
 		name: "group",
     version: "1.0",
-		author: "Samir Thakuri",
+		author: "N1SA9",
 		countDown: 5,
 		role: 1,
 		shortDescription: "See Box info and changes",
@@ -42,20 +42,19 @@ if(args[0] == "me"){
 } 
 if (args[0] == "admin") {
 
-if (args.join().indexOf('@') !== -1){
-	 namee = Object.keys(event.mentions)}
-else namee = args[1]
-if (event.messageReply) {namee = event.messageReply.senderID}
+let targetID = Object.keys(event.mentions || {})[0] || args[1];
+if (event.messageReply) targetID = event.messageReply.senderID;
+if (!targetID) return api.sendMessage("Tag or provide a user ID.", event.threadID, event.messageID);
 
 const threadInfo = await api.getThreadInfo(event.threadID)
-const findd = threadInfo.adminIDs.find(el => el.id == namee);
+const findd = threadInfo.adminIDs.find(el => el.id == targetID);
 const find = threadInfo.adminIDs.find(el => el.id == api.getCurrentUserID());
 const finddd = threadInfo.adminIDs.find(el => el.id == event.senderID);
 
 if (!finddd) return api.sendMessage("You are not a box admin ?", event.threadID, event.messageID);		
 if(!find) {api.sendMessage("Don't throw the admin using the cock?", event.threadID, event.messageID)}
-if (!findd) {api.changeAdminStatus(event.threadID, namee, true);}
-else api.changeAdminStatus(event.threadID, namee, false)
+if (!findd) {api.changeAdminStatus(event.threadID, targetID, true);}
+else api.changeAdminStatus(event.threadID, targetID, false)
  }
 
 if (args[0] == "image") {

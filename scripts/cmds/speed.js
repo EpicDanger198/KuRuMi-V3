@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "speed",
     aliases: ["running"],
-    author: "Team Txd",
+    author: "N1SA9",
     version: 1.1,
     role: 0,
     shortDescription: {

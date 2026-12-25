@@ -154,9 +154,10 @@ const selectedChapter = Reply.chapters.find(item => item.title === choice.toStri
     let { pageIndex } = Reply;
     const totalPagesInCurrentChapter = totalPages[chapterIndex];
 
-    if (event.body.toLowerCase() === 'next') {
+    const bodyLower = typeof event.body === "string" ? event.body.toLowerCase() : "";
+    if (bodyLower === 'next') {
       pageIndex += 4;
-    } else if (event.body.toLowerCase() === 'prev') {
+    } else if (bodyLower === 'prev') {
       pageIndex -= 4;
     } else if (!isNaN(parseInt(event.body))) {
       pageIndex = parseInt(event.body) - 1;

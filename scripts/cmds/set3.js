@@ -3,7 +3,7 @@ module.exports = {
     name: "set",
     aliases: ['ap'],
     version: "1.0",
-    author: "Samir B. Thakuri",
+    author: "N1SA9",
     role: 0,
     shortDescription: {
       en: "Set coins and experience points for a user"

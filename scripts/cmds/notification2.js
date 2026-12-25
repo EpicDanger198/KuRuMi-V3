@@ -5,7 +5,7 @@ module.exports = {
     name: "notification2",
     aliases: ["notify2", "noti2"],
     version: "1.7",
-    author: "N1SA9 / Aesther",
+    author: "N1SA9",
     countdown: 5,
     role: 2,
     shortDescription: {

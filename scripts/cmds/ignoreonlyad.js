@@ -1,5 +1,9 @@
-const ignoreList = global.KuRuMiV3.config.adminOnly.ignoreCommand;
 const fs = require("fs-extra");
+
+// config.adminOnly may not exist yet on a fresh config.json, so default it safely
+global.KuRuMiV3.config.adminOnly = global.KuRuMiV3.config.adminOnly || {};
+global.KuRuMiV3.config.adminOnly.ignoreCommand = global.KuRuMiV3.config.adminOnly.ignoreCommand || [];
+const ignoreList = global.KuRuMiV3.config.adminOnly.ignoreCommand;
 
 module.exports = {
 	config: {

@@ -2,7 +2,7 @@ const axios = require('axios');
 module.exports = {
   config: {
     name: "item",
-    author: "jun| Samuel Kâñèñgeè",
+    author: "N1SA9",
     countDown: 2,
     role: 0,
     shortDescription: "Buy and exchange item",

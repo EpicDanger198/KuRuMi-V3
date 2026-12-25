@@ -12,7 +12,7 @@ module.exports = {
     name: "quiz2",
     aliases: ["qz2", "quiz2"], // ✅ fixed
     version: "1.1",
-    author: "Dipto (Fixed by N1SA9 😏)",
+    author: "N1SA9",
     countDown: 0,
     role: 0,
     usePrefix: "awto",
@@ -97,6 +97,7 @@ module.exports = {
     }
 
     const maxAttempts = 2;
+    if (typeof event.body !== "string") return;
     let userReply = event.body.trim().toLowerCase();
 
     // normalize answer (A/B/C/D)

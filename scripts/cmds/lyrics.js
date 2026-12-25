@@ -11,7 +11,7 @@ const baseApiUrl = async () => {
   config: {
     name: "lyrics",
     version: "1.0",
-    author: "Nazrul",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     description: {

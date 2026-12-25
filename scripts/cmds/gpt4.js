@@ -20,6 +20,7 @@ module.exports.onReply = async function ({ api, event, Reply }) {
   const { author } = Reply;
   if(author != event.senderID) return;
   if (event.type == "message_reply") {
+  if (typeof event.body !== "string") return; // non-text reply (sticker/photo etc.)
   const reply = event.body.toLowerCase();
   if (isNaN(reply)) {
     try {
@@ -35,8 +36,8 @@ module.exports.onReply = async function ({ api, event, Reply }) {
  })
 }, event.messageID);
     } catch (err) {
-      console.log(error.message);
-      api.sendMessage(`Error: ${err.message}`);
+      console.log(err.message);
+      api.sendMessage(`Error: ${err.message}`, event.threadID, event.messageID);
     }
   }
   }

@@ -3,7 +3,7 @@ module.exports = {
     name: "sicbo",
     aliases: ["sic"],
     version: "1.0",
-    author: "Loid Butter",
+    author: "N1SA9",
     countDown: 10,
     role: 0,
     shortDescription: "Play Sicbo, the oldest gambling game",

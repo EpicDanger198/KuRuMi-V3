@@ -1,16 +1,18 @@
+const PROFILE_COST = 5000;
+
 module.exports = {
   config: {
     name: "profile",
     aliases: ["pfp", "pp"],
     version: "1.2",
-    author: "dipto",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
-    requiredMoney: 5000,
+    requiredMoney: PROFILE_COST,
     description: {
       en: "Get profile image (cost 5000)"
     },
-    commandCategory: "image",
+    category: "image",
     guide: {
       en: "{pn} @tag | userID | reply | facebook url"
     }
@@ -19,21 +21,23 @@ module.exports = {
   langs: {
     en: {
       notEnoughMoney: "⚠️ You need 5000$ to use this command!",
-      error: "⚠️ Error: %1"
+      error: "⚠️ Error: %1",
+      refundError: "⚠️ The image could not be sent and your balance refund failed. Please contact an admin."
     }
   },
 
   onStart: async function ({ event, message, usersData, args, getLang }) {
 
     const userData = await usersData.get(event.senderID);
-    const money = userData.data.money || 0;
+    const money = Number(userData.money || 0);
 
-    if (money < 5000)
+    if (money < PROFILE_COST)
       return message.reply(getLang("notEnoughMoney"));
 
     const getAvatarUrl = async (uid) => await usersData.getAvatarUrl(uid);
-    const uid = Object.keys(event.mentions)[0] || args[0] || event.senderID;
+    const uid = Object.keys(event.mentions || {})[0] || args[0] || event.senderID;
     let avt;
+    let charged = false;
 
     try {
       if (event.type === "message_reply") {
@@ -48,13 +52,24 @@ module.exports = {
         avt = await getAvatarUrl(uid);
       }
 
-      message.reply({
+      const attachment = await global.utils.getStreamFromURL(avt);
+      await usersData.set(event.senderID, { money: money - PROFILE_COST });
+      charged = true;
+      await message.reply({
         body: "",
-        attachment: await global.utils.getStreamFromURL(avt)
+        attachment
       });
 
     } catch (error) {
-      message.reply(getLang("error", error.message));
+      if (charged) {
+        try {
+          await usersData.set(event.senderID, { money });
+        } catch (refundError) {
+          console.error("[profile] failed to refund after send error:", refundError);
+          return message.reply(getLang("refundError"));
+        }
+      }
+      return message.reply(getLang("error", error.message));
     }
   }
 };

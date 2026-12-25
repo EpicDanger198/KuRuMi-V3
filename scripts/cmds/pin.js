@@ -13,7 +13,7 @@ module.exports = {
         name: "pin",
         aliases: ["pinterest"],
         version: "1.0",
-        author: "Dipto",
+        author: "N1SA9",
         countDown: 15,
         role: 0,
         shortDescription: "Pinterest Image Search",

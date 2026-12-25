@@ -1,152 +1,101 @@
-const axios = require("axios");
+const IMAGE_URL = "https://files.catbox.moe/7pl10a.jpg";
+
+// Per-thread settings are stored under data.* so they never overwrite other thread data.
+const PATH_IMAGE = "data.prefixImage";
+const PATH_MODE = "data.prefixMode";
+
+// Mode values: true = ON, false = OFF, "awto" = per-command (default when unset)
+const MODE_LABEL = { true: "ON", false: "OFF", awto: "AWTO" };
 
 module.exports = {
   config: {
     name: "prefix",
-    version: "4.0",
+    version: "4.1",
     author: "N1SA9",
     countDown: 5,
     role: 0,
-    category: "TOOLS"
+    category: "TOOLS",
+    shortDescription: "Control the command prefix behaviour",
+    guide: "{pn} | {pn} -i on/off | {pn} -mode on/off/awto (admin)"
   },
 
-  // =========================
-  // 🧠 PREFIX CONTROL PANEL
-  // =========================
-  onStart: async function ({ args, threadsData, event, message }) {
-
+  onStart: async function ({ args, threadsData, event, message, role }) {
     const threadID = event.threadID;
-
     const first = args[0]?.toLowerCase();
     const second = args[1]?.toLowerCase();
 
-    // =========================
-    // 👤 IMAGE TOGGLE (USER)
-    // =========================
+    // ---- image preview toggle (everyone) ----
     if (first === "-i" || first === "-image") {
-
       if (second === "on") {
-        await threadsData.set(threadID, true, "data.prefixImage");
+        await threadsData.set(threadID, true, PATH_IMAGE);
         return message.reply("✅ Image preview ENABLED");
       }
-
       if (second === "off") {
-        await threadsData.set(threadID, false, "data.prefixImage");
+        await threadsData.set(threadID, false, PATH_IMAGE);
         return message.reply("❌ Image preview DISABLED");
       }
-
       return message.reply("Usage:\nprefix -i on\nprefix -i off");
     }
 
-    // =========================
-    // 👑 MODE CONTROL (ADMIN ONLY)
-    // =========================
+    // ---- mode control (group admin / bot admin only) ----
     if (first === "-mode") {
-
-      const mode = second;
-
-      if (!mode || !["on", "off", "false", "awto"].includes(mode)) {
+      if (role < 1) {
+        return message.reply("⛔ Only group admins can change the prefix mode.");
+      }
+      if (!["on", "off", "false", "awto"].includes(second)) {
         return message.reply(
           "⚙️ ADMIN MODE SYSTEM\n\n" +
-          "👉 prefix -mode on\n" +
-          "👉 prefix -mode off\n" +
-          "👉 prefix -mode false\n" +
-          "👉 prefix -mode awto"
+          "👉 prefix -mode on   (prefix always required)\n" +
+          "👉 prefix -mode off  (prefix never required)\n" +
+          "👉 prefix -mode awto (each command decides)"
         );
       }
-
-      let value;
-      if (mode === "on") value = true;
-      else if (mode === "off" || mode === "false") value = false;
-      else value = "awto";
-
-      await threadsData.set(threadID, {
-        prefixMode: value
-      });
-
-      return message.reply(`✅ Prefix mode updated: ${mode.toUpperCase()}`);
+      const value = second === "on" ? true : second === "awto" ? "awto" : false;
+      await threadsData.set(threadID, value, PATH_MODE);
+      return message.reply(`✅ Prefix mode updated: ${MODE_LABEL[value]}`);
     }
 
+    // ---- default: show status ----
+    const mode = await threadsData.get(threadID, PATH_MODE);
+    const imageOn = await threadsData.get(threadID, PATH_IMAGE);
     return message.reply(
       "⚙️ PREFIX SYSTEM\n\n" +
-      "USER:\nprefix -i on\nprefix -i off\n\n" +
-      "ADMIN:\nprefix -mode on\nprefix -mode off\nprefix -mode awto"
+      `Current mode: ${MODE_LABEL[mode] || "AWTO (default)"}\n` +
+      `Image preview: ${imageOn ? "ON" : "OFF"}\n\n` +
+      "USER:\nprefix -i on / prefix -i off\n\n" +
+      "ADMIN:\nprefix -mode on / off / awto"
     );
   },
 
-  // =========================
-  // 💬 CHAT ENGINE (REAL CONTROL)
-  // =========================
+  // Shows bot info when someone types "prefix" in chat.
+  // Command gating itself is done in the handler, not here.
   onChat: async function ({ event, message, threadsData, usersData }) {
-
     const { threadID, body } = event;
-    if (!body) return;
+    if (!body || body.trim().toLowerCase() !== "prefix") return;
 
-    const text = body.toLowerCase();
+    const cfg = global.KuRuMiV3.config;
+    const mode = await threadsData.get(threadID, PATH_MODE);
+    const imageEnabled = await threadsData.get(threadID, PATH_IMAGE);
 
-    // =========================
-    // 📌 GET MODE
-    // =========================
-    const data = await threadsData.get(threadID) || {};
-    const mode = data.prefixMode;
+    const adminID = cfg.adminBot?.[0];
+    const adminData = adminID ? await usersData.get(adminID) : null;
 
-    // =========================
-    // 🚫 PREFIX ENGINE CONTROL
-    // =========================
+    const text =
+      `• ${cfg.nickNameBot || "KuRuMi-V3"}\n` +
+      `• Prefix: ${cfg.prefix}\n` +
+      `• Mode: ${MODE_LABEL[mode] || "AWTO (default)"}\n` +
+      `• Admin: ${adminData?.name || "Admin"}\n` +
+      (adminID ? `• Profile: https://www.facebook.com/profile.php?id=${adminID}\n` : "") +
+      "• Have a great day!";
 
-    // ON MODE → prefix required
-    if (mode === true) {
-      if (!text.startsWith(global.KuRuMiV3.config.prefix)) return;
-    }
-
-    // OFF MODE → no prefix needed (allow all commands)
-    if (mode === false) {
-      // allow everything
-    }
-
-    // AWTO MODE → smart check
-    if (mode === "awto") {
-      // if message looks like command OR starts with prefix
-      const isCmd = text.startsWith(global.KuRuMiV3.config.prefix);
-      const isLikelyCmd = /^[a-z0-9]+/i.test(text);
-
-      if (!isCmd && !isLikelyCmd) return;
-    }
-
-    // =========================
-    // 💬 PREFIX INFO MESSAGE
-    // =========================
-    if (text === "prefix") {
-
-      const imageEnabled = await threadsData.get(threadID, "data.prefixImage") || false;
-
-      const adminID = global.KuRuMiV3.config.adminBot?.[0];
-      const adminData = await usersData.get(adminID);
-
-      const msg =
-`• ${global.KuRuMiV3.config.nickNameBot}
-• Prefix: ${global.KuRuMiV3.config.prefix}
-• Mode: ${mode || "DEFAULT"}
-• Admin: ${adminData?.name || "Admin"}
-• Have a great day!
-• Admin: https://www.facebook.com/profile.php?id=${adminID}`;
-
-      if (imageEnabled) {
-
-        const res = await axios({
-          method: "GET",
-          url: "https://files.catbox.moe/7pl10a.jpg",
-          responseType: "stream"
-        });
-
-        return message.reply({
-          body: msg,
-          attachment: res.data
-        });
-
-      } else {
-        return message.reply(msg);
+    if (imageEnabled) {
+      try {
+        const attachment = await global.utils.getStreamFromURL(IMAGE_URL);
+        return message.reply({ body: text, attachment });
+      } catch (err) {
+        // image host down: fall back to text only
       }
     }
+    return message.reply(text);
   }
 };

@@ -6,7 +6,7 @@ module.exports = {
 		name: "Out",
 		aliases: ["l"],
 		version: "1.0",
-		author: "Sandy",
+		author: "N1SA9",
 		countDown: 5,
 		role: 2,
 		shortDescription: "bot will leave gc",

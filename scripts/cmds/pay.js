@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "pay",
     version: "1.0",
-    author: "Riley",
+    author: "N1SA9",
     role: 0,
     shortDescription: "give coins to another user",
     category: "Economy",

@@ -7,7 +7,7 @@ module.exports = {
     name: "metaai",
     aliases: ["meta", "llama"],
     version: "2.5pro",
-    author: "Neoaz 🐊",
+    author: "N1SA9",
     countDown: 5,
     role: 0,
     shortDescription: { en: "Advanced Meta AI" },

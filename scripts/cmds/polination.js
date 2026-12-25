@@ -5,7 +5,7 @@ const path = require("path");
 module.exports = {
   config: {
     name: "poli",
-    author: "MahMUD",
+    author: "N1SA9",
     version: "1.7",
     cooldowns: 10,
     role: 0,
