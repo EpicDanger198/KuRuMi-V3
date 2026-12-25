@@ -13,8 +13,8 @@ const baseApiUrl = async () => {
 module.exports = {
   config: {
     name: "song",
-    aliases: ["music", "audio", "sing"],
-    version: "1.3",
+    aliases: ["music", "audio"],
+    version: "1.4",
     author: "𝐍𝐢 𝐒 𝐚𝐍",
     countDown: 10,
     role: 0,
@@ -33,10 +33,16 @@ module.exports = {
     }
   },
 
-  onStart: async function ({ api, args, message }) {
+  onStart: async function ({ api, event, args, message }) {
+    const react = (emoji) => {
+      try {
+        api.setMessageReaction(emoji, event.messageID, () => {}, true);
+      } catch (_) {}
+    };
+
     const query = args.join(" ").trim();
     if (!query) {
-      await message.react("❌");
+      react("❌");
       return message.reply("❌ গানের নাম বা লিঙ্ক দাও। যেমন: `song majboor`");
     }
 
@@ -47,13 +53,13 @@ module.exports = {
     const audioPath = path.join(cacheDir, `song_${ts}.mp3`);
     const thumbPath = path.join(cacheDir, `thumb_${ts}.jpg`);
 
-    await message.react("⏳");
+    react("⏳");
     const waitMsg = await message.reply("⏳ গান খোঁজা হচ্ছে, একটু অপেক্ষা করো...");
 
     try {
       const baseUrl = await baseApiUrl();
       if (!baseUrl) {
-        await message.react("❌");
+        react("❌");
         return message.reply("❌ Base API URL পাওয়া যায়নি।");
       }
 
@@ -61,7 +67,7 @@ module.exports = {
       const { data } = await axios.get(apiUrl, { timeout: 25000 });
 
       if (!data || !data.status || !data.url) {
-        await message.react("❌");
+        react("❌");
         return message.reply("❌ গান পাওয়া যায়নি বা API রেসপন্স দেয়নি।");
       }
 
@@ -118,14 +124,14 @@ module.exports = {
         attachment: fs.createReadStream(audioPath)
       });
 
-      await message.react("🎵");
+      react("🎵");
 
       if (waitMsg?.messageID) {
         api.unsendMessage(waitMsg.messageID).catch(() => {});
       }
     } catch (err) {
       console.error("SONG CMD ERROR:", err);
-      await message.react("❌");
+      react("❌");
       await message.reply(`❌ গান ডাউনলোডে সমস্যা হয়েছে: ${err.message}`);
     } finally {
       setTimeout(() => {
