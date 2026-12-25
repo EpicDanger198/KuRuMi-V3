@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title><%= it.config.nickNameBot || "KuRuMi V3" %> — Login</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+        <link rel="icon" href="/assets/images/logo.png">
+        <style>
+                :root{ --grad:linear-gradient(90deg,#38bdf8,#a78bfa 55%,#f472b6); color-scheme:dark }
+                *{box-sizing:border-box}
+                html,body{height:100%;margin:0}
+                body{font-family:Inter,system-ui,sans-serif;background:#070a10;color:#e7edf6;display:grid;place-items:center;overflow:hidden;min-height:100vh}
+                .bg-circle{position:fixed;border-radius:50%;filter:blur(70px);opacity:.45;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+                .bg1{width:360px;height:360px;background:#38bdf8;top:-80px;left:-60px}
+                .bg2{width:320px;height:320px;background:#a78bfa;bottom:-90px;right:-60px;animation-delay:-5s}
+                .bg3{width:240px;height:240px;background:#f472b6;top:40%;left:55%;animation-delay:-9s}
+                @keyframes drift{from{transform:translate(0,0)}to{transform:translate(30px,-24px)}}
+                .auth-wrap{position:relative;z-index:1;width:100%;padding:18px}
+                .auth-card{width:100%;max-width:380px;margin:auto;background:rgba(15,22,32,.82);backdrop-filter:blur(14px);border:1px solid #1f2b3d;border-radius:22px;padding:34px 30px;box-shadow:0 30px 70px -30px #000}
+                .logo{width:62px;height:62px;border-radius:18px;background:var(--grad);display:grid;place-items:center;margin:0 auto 16px;color:#0b0f17;font-size:24px;box-shadow:0 14px 30px -12px rgba(167,139,250,.7)}
+                h1{margin:0;text-align:center;font-size:24px;letter-spacing:-.01em}
+                .subtitle{margin:6px 0 26px;text-align:center;color:#8b98ab;font-size:13.5px}
+                .field{position:relative;margin-bottom:18px}
+                .field input{width:100%;background:#0a1019;border:1px solid #243247;border-radius:12px;padding:16px 46px 14px 16px;color:#e7edf6;font-size:15px;outline:none;transition:border-color .2s,box-shadow .2s}
+                .field input:focus{border-color:#3b82f6;box-shadow:0 0 0 4px rgba(59,130,246,.18)}
+                .field label{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:#8b98ab;pointer-events:none;transition:all .2s;font-size:14px}
+                .field input:focus + label,.field input:not(:placeholder-shown) + label{top:0;transform:translateY(-50%);font-size:11.5px;background:#0c131c;padding:0 6px;color:#38bdf8;border-radius:6px}
+                .toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;color:#8b98ab;border-radius:8px;cursor:pointer}
+                .toggle:hover{color:#e7edf6;background:#131c2a}
+                .btn-login{width:100%;padding:14px;border:0;border-radius:12px;background:var(--grad);color:#0b0f17;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 14px 30px -14px rgba(167,139,250,.7);transition:transform .08s,filter .2s}
+                .btn-login:hover{filter:brightness(1.06)}
+                .btn-login:active{transform:scale(.99)}
+                .btn-login:disabled{opacity:.6;cursor:wait}
+                .err{margin-top:14px;min-height:20px;text-align:center;color:#f87171;font-size:13px;opacity:0;transition:opacity .2s}
+                .err.show{opacity:1}
+                .foot{margin-top:18px;text-align:center;color:#5b6a80;font-size:12px}
+                .shake{animation:shake .35s}
+                @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+        </style>
+</head>
+<body>
+        <div class="bg-circle bg1"></div>
+        <div class="bg-circle bg2"></div>
+        <div class="bg-circle bg3"></div>
+
+        <div class="auth-wrap">
+                <form class="auth-card" id="lf" autocomplete="on">
+                        <div class="logo"><i class="fa-solid fa-lock"></i></div>
+                        <h1>Welcome</h1>
+                        <p class="subtitle"><%= it.config.nickNameBot || "KuRuMi V3" %> · <%= it.config.ownerName || "Control Panel" %></p>
+
+                        <!-- hidden username so password managers pair the credential correctly -->
+                        <input type="text" name="username" value="dashboard" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+
+                        <div class="field">
+                                <input type="password" id="pw" placeholder=" " autocomplete="current-password" required autofocus>
+                                <label for="pw">Dashboard password</label>
+                                <button type="button" class="toggle" id="toggle" aria-label="Show password"><i class="fa-solid fa-eye" id="eye"></i></button>
+                        </div>
+
+                        <button class="btn-login" type="submit" id="go">Continue</button>
+                        <div class="err" id="err"></div>
+                        <div class="foot">Protected area · authorised access only</div>
+                </form>
+        </div>
+
+        <script>
+                (function () {
+                        const form = document.getElementById('lf');
+                        const pw = document.getElementById('pw');
+                        const err = document.getElementById('err');
+                        const go = document.getElementById('go');
+
+                        document.getElementById('toggle').addEventListener('click', () => {
+                                const show = pw.type === 'password';
+                                pw.type = show ? 'text' : 'password';
+                                document.getElementById('eye').className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
+                        });
+
+                        function fail(msg) {
+                                err.textContent = msg;
+                                err.classList.add('show');
+                                form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+                        }
+
+                        form.addEventListener('submit', async (e) => {
+                                e.preventDefault();
+                                err.classList.remove('show');
+                                go.disabled = true; go.textContent = 'Signing in…';
+                                try {
+                                        const r = await fetch('/login', {
+                                                method: 'POST',
+                                                credentials: 'same-origin',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ password: pw.value })
+                                        });
+                                        const j = await r.json().catch(() => ({}));
+                                        if (r.ok && j.success) { location.href = '/dashboard'; return; }
+                                        fail(j.message || 'Invalid password');
+                                } catch (ex) {
+                                        fail('Cannot reach the server. Check your connection.');
+                                } finally {
+                                        go.disabled = false; go.textContent = 'Continue';
+                                }
+                        });
+                })();
+        </script>
+</body>
+</html>

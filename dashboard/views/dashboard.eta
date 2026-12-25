@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title><%= it.config.nickNameBot || "KuRuMi V3" %> — Control Panel</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+        <link rel="stylesheet" href="/css/dashboard.css">
+        <link rel="icon" href="<%= it.botProfile && it.botProfile.avatarUrl ? it.botProfile.avatarUrl : '/assets/images/logo.png' %>" onerror="this.href='/assets/images/logo.png'">
+</head>
+<body>
+<div class="app" id="app">
+
+        <!-- ============ SIDEBAR ============ -->
+        <aside class="sidebar" id="sidebar">
+                <div class="brand">
+                        <div class="brand-logo">
+                                <img src="<%= it.botProfile && it.botProfile.avatarUrl ? it.botProfile.avatarUrl : '/assets/images/logo.png' %>" alt="Bot profile picture" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/assets/images/logo.png'">
+                        </div>
+                        <div class="brand-text">
+                                <strong><%= it.config.nickNameBot || "KuRuMi V3" %></strong>
+                                <span><%= it.config.ownerName || "Control Panel" %> · Control Panel</span>
+                        </div>
+                </div>
+
+                <nav class="nav">
+                        <div class="nav-section">Workspace</div>
+                        <button class="nav-item active" data-view="overview"><i class="fa-solid fa-table-cells-large"></i><span>Overview</span></button>
+                        <button class="nav-item" data-view="files"><i class="fa-regular fa-folder-open"></i><span>File Explorer</span></button>
+                        <button class="nav-item" data-view="console"><i class="fa-solid fa-terminal"></i><span>Live Console</span></button>
+                        <button class="nav-item" data-view="inbox"><i class="fa-regular fa-comments"></i><span>Messenger Inbox</span></button>
+                        <button class="nav-item" data-view="approvals"><i class="fa-solid fa-user-check"></i><span>Group Approvals</span><span class="nav-badge" id="approvalBadge" hidden>0</span></button>
+                        <button class="nav-item" data-view="commands"><i class="fa-solid fa-toggle-on"></i><span>Command Switches</span></button>
+                        <button class="nav-item" data-view="code-agent"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Code Agent</span></button>
+
+                        <div class="nav-section">Configuration</div>
+                        <button class="nav-item" data-view="config"><i class="fa-solid fa-gear"></i><span>config.json</span></button>
+                        <button class="nav-item" data-view="cookies"><i class="fa-solid fa-cookie-bite"></i><span>Cookies</span></button>
+                        <button class="nav-item" data-view="account-switch"><i class="fa-solid fa-right-left"></i><span>Account Switch</span></button>
+                        <button class="nav-item" data-view="scripts"><i class="fa-regular fa-file-code"></i><span>Scripts</span></button>
+                        <button class="nav-item" data-view="fca"><i class="fa-solid fa-rotate"></i><span>FCA Switcher</span></button>
+
+                        <div class="nav-section">System</div>
+                        <button class="nav-item danger" id="restartBtn"><i class="fa-solid fa-power-off"></i><span>Restart Bot</span></button>
+                        <button class="nav-item" id="logoutBtn"><i class="fa-solid fa-arrow-right-from-bracket"></i><span>Logout</span></button>
+                </nav>
+        </aside>
+        <div class="scrim" id="scrim"></div>
+
+        <!-- ============ MAIN ============ -->
+        <main class="main">
+                <header class="topbar">
+                        <div class="topbar-left">
+                                <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+                                <div class="crumbs"><span>Overview</span><i class="fa-solid fa-chevron-right sep"></i><span id="crumbHere">Dashboard</span></div>
+                        </div>
+                        <div class="topbar-right">
+                                <span class="pill" id="livePill"><span class="dot"></span><span id="liveText">Connecting</span></span>
+                        </div>
+                </header>
+
+                <div class="content">
+
+                        <!-- ============ OVERVIEW ============ -->
+                        <section class="view active" data-view="overview">
+                                <div class="hero">
+                                        <div>
+                                                <h1>Welcome to <%= it.config.nickNameBot || "KuRuMi V3" %></h1>
+                                                <p>Owner: <%= it.config.ownerName || "—" %> · Real-time stats and bot controls.</p>
+                                        </div>
+                                        <div class="hero-actions">
+                                                <button class="btn ghost" id="refreshBtn"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                                <button class="btn grad" data-goto="console"><i class="fa-solid fa-terminal"></i> Open Console</button>
+                                        </div>
+                                </div>
+
+                                <div class="card bot-profile-card">
+                                        <img class="bot-profile-avatar" src="<%= it.botProfile && it.botProfile.avatarUrl ? it.botProfile.avatarUrl : '/assets/images/logo.png' %>" alt="Bot profile picture" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='/assets/images/logo.png'">
+                                        <div class="bot-profile-details">
+                                                <strong><%= it.botProfile && it.botProfile.name || "Bot identity unavailable" %></strong>
+                                                <span>ID: <code><%= it.botProfile && it.botProfile.id || "—" %></code></span>
+                                                <span>UID: <code><%= it.botProfile && it.botProfile.uid || "—" %></code></span>
+                                        </div>
+                                        <% if (it.botProfile && it.botProfile.profileUrl) { %>
+                                        <a class="bot-profile-link" href="<%= it.botProfile.profileUrl %>" target="_blank" rel="noopener noreferrer">URL: <%= it.botProfile.profileUrl %> <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                                        <% } %>
+                                </div>
+
+                                <div class="cards">
+                                        <div class="card stat">
+                                                <div class="stat-head"><span class="label">Threads</span><span class="ico ico-blue"><i class="fa-regular fa-comment"></i></span></div>
+                                                <div class="value" id="totalThreads">—</div>
+                                                <div class="sub">Active conversations</div>
+                                        </div>
+                                        <div class="card stat">
+                                                <div class="stat-head"><span class="label">Users</span><span class="ico ico-violet"><i class="fa-solid fa-users"></i></span></div>
+                                                <div class="value" id="totalUsers">—</div>
+                                                <div class="sub">Known users</div>
+                                        </div>
+                                        <div class="card stat">
+                                                <div class="stat-head"><span class="label">Prefix</span><span class="ico ico-green"><i class="fa-solid fa-square-check"></i></span></div>
+                                                <div class="value mono" id="botPrefix">—</div>
+                                                <div class="sub">Command prefix</div>
+                                        </div>
+                                        <div class="card stat">
+                                                <div class="stat-head"><span class="label">Uptime</span><span class="ico ico-amber"><i class="fa-regular fa-clock"></i></span></div>
+                                                <div class="value sm" id="uptimeText">—</div>
+                                                <div class="sub">Since last restart</div>
+                                        </div>
+
+                                        <div class="card span-half">
+                                                <div class="card-title">System Resources</div>
+                                                <div class="meter">
+                                                        <div class="meter-row"><span>Host CPU</span><b id="cpuLabel">—</b></div>
+                                                        <div class="bar"><i id="cpuBar"></i></div>
+                                                </div>
+                                                <div class="meter">
+                                                        <div class="meter-row"><span>Memory</span><b id="memLabel">—</b></div>
+                                                        <div class="bar"><i id="memBar"></i></div>
+                                                </div>
+                                                <dl class="kv">
+                                                        <div><dt>Node</dt><dd id="nodeVer">—</dd></div>
+                                                        <div><dt>Host</dt><dd id="hostName">—</dd></div>
+                                                        <div><dt>Project size</dt><dd id="projectSize">—</dd></div>
+                                                        <div><dt>Bot RAM</dt><dd id="botRam">—</dd></div>
+                                                        <div><dt>Bot CPU</dt><dd id="botCpu">—</dd></div>
+                                                </dl>
+                                        </div>
+
+                                        <div class="card span-half">
+                                                <div class="card-title row">Recent Activity <span class="muted mono" id="recentCount">0 lines</span></div>
+                                                <div class="mini-console" id="miniConsole"></div>
+                                        </div>
+                                </div>
+                        </section>
+
+                        <!-- ============ GROUP APPROVALS ============ -->
+                        <section class="view" data-view="approvals">
+                                <div class="page-head">
+                                        <div>
+                                                <h2>Group Approvals</h2>
+                                                <div class="hint">Pending and approved group chats. Open any group in Messenger to read its messages.</div>
+                                        </div>
+                                        <div class="head-actions">
+                                                <span class="tag no" id="approvalMode">Loading status…</span>
+                                                <button class="btn ghost sm" id="approvalRefresh"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                        </div>
+                                </div>
+                                <div class="card approval-summary" id="approvalSummary">Loading group chats…</div>
+                                <div class="card pane approval-pane">
+                                        <div class="path">Tap a group to open its Messenger conversation</div>
+                                        <div class="list" id="approvalList"></div>
+                                </div>
+                        </section>
+
+                        <!-- ============ COMMAND SWITCHES ============ -->
+                        <section class="view" data-view="commands">
+                                <div class="page-head">
+                                        <div>
+                                                <h2>Command Switches</h2>
+                                                <div class="hint">View each command's enabled state and open its details.</div>
+                                        </div>
+                                        <div class="head-actions">
+                                                <button class="btn ghost sm" id="commandRefresh"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                        </div>
+                                </div>
+                                <div class="split command-layout">
+                                        <div class="card pane">
+                                                <div class="editor-head"><span>Commands</span><span class="muted" id="commandCount">—</span></div>
+                                                <div class="list" id="commandList"></div>
+                                        </div>
+                                        <div class="card command-detail">
+                                                <div class="editor-head">
+                                                        <span class="mono" id="commandName">Choose a command</span>
+                                                        <span id="commandState"></span>
+                                                </div>
+                                                <div class="command-detail-body">
+                                                        <p class="hint" id="commandDescription">Select a command to view its details and status.</p>
+                                                        <dl class="kv">
+                                                                <div><dt>File</dt><dd class="mono" id="commandFile">—</dd></div>
+                                                                <div><dt>Category</dt><dd id="commandCategory">—</dd></div>
+                                                                <div><dt>Permission role</dt><dd id="commandRole">—</dd></div>
+                                                                <div><dt>Aliases</dt><dd id="commandAliases">—</dd></div>
+                                                                <div><dt>Version</dt><dd id="commandVersion">—</dd></div>
+                                                        </dl>
+                                                        <div class="head-actions command-actions">
+                                                                <button class="btn grad" id="commandToggle" disabled>Enable / Disable</button>
+                                                                <button class="btn ghost" id="commandSource" disabled><i class="fa-regular fa-file-code"></i> Open source</button>
+                                                        </div>
+                                                </div>
+                                        </div>
+                                </div>
+                        </section>
+
+                        <!-- ============ FILE EXPLORER ============ -->
+                        <section class="view" data-view="files">
+                                <div class="page-head">
+                                        <h2>File Explorer</h2>
+                                        <div class="head-actions">
+                                                <button class="btn ghost sm" id="fxUp"><i class="fa-solid fa-arrow-up"></i> Up</button>
+                                                <button class="btn ghost sm" id="fxRefresh"><i class="fa-solid fa-rotate-right"></i></button>
+                                                <button class="btn grad sm" id="fxNew"><i class="fa-solid fa-plus"></i> New file</button>
+                                        </div>
+                                </div>
+                                <div class="split">
+                                        <div class="card pane">
+                                                <div class="path mono" id="fxPath">/</div>
+                                                <div class="list" id="fxList"></div>
+                                        </div>
+                                        <div class="card pane editor-pane">
+                                                <div class="editor-head">
+                                                        <span class="mono" id="fxName">No file selected</span>
+                                                        <div class="head-actions">
+                                                                <button class="btn ghost sm" id="fxDelete"><i class="fa-regular fa-trash-can"></i></button>
+                                                                <button class="btn grad sm" id="fxSave"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                                                        </div>
+                                                </div>
+                                                <textarea class="editor mono" id="fxEditor" spellcheck="false" placeholder="Select a file from the list…"></textarea>
+                                        </div>
+                                </div>
+                        </section>
+
+                        <!-- ============ LIVE CONSOLE ============ -->
+                        <section class="view" data-view="console">
+                                <div class="page-head">
+                                        <h2>Live Console</h2>
+                                        <div class="head-actions">
+                                                <input class="input sm mono" id="conFilter" placeholder="Filter…" />
+                                                <button class="btn ghost sm" id="conClear">Clear</button>
+                                                <button class="btn ghost sm" id="conAuto">Auto-scroll: ON</button>
+                                                <button class="btn grad sm" id="conDownload"><i class="fa-solid fa-download"></i> Download</button>
+                                        </div>
+                                </div>
+                                <div class="terminal">
+                                        <div class="term-bar">
+                                                <span class="dots"><i></i><i></i><i></i></span>
+                                                <span class="mono term-title">bot — live log stream</span>
+                                                <span class="muted mono" id="streamStatus">connecting…</span>
+                                        </div>
+                                        <div class="term-body mono" id="bigConsole"></div>
+                                </div>
+                        </section>
+
+                        <!-- ============ MESSENGER INBOX ============ -->
+                        <section class="view" data-view="inbox">
+                                <div class="page-head">
+                                        <h2>Messenger Inbox</h2>
+                                        <div class="head-actions">
+                                                <label class="inbox-dm-toggle" title="Allow prefixed bot commands in direct messages">
+                                                        <input type="checkbox" id="dmBotToggle" aria-label="Enable bot replies in direct messages">
+                                                        <span>Bot replies in DMs</span>
+                                                </label>
+                                                <span class="muted" id="dmBotStatus" role="status">Loading DM setting…</span>
+                                                <span class="muted mono" id="inboxBotId">Bot ID: —</span>
+                                                <button class="btn ghost sm" id="inboxFriendsButton" type="button"><i class="fa-solid fa-user-group"></i> Friends & Requests</button>
+                                                <button class="btn ghost sm" id="inboxRefresh"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                        </div>
+                                </div>
+                                <div class="split inbox-layout">
+                                        <div class="card pane">
+                                                <div class="path">Groups and direct messages</div>
+                                                <div class="seg inbox-filter" id="inboxFilter" role="group" aria-label="Filter conversations">
+                                                        <button type="button" class="active" data-inbox-filter="all">All</button>
+                                                        <button type="button" data-inbox-filter="direct">DMs</button>
+                                                        <button type="button" data-inbox-filter="groups">Groups</button>
+                                                </div>
+                                                <div class="list" id="inboxThreads"></div>
+                                        </div>
+                                        <div class="card inbox-conversation">
+                                                <div class="editor-head">
+                                                        <img class="inbox-thread-header-avatar" id="inboxThreadAvatar" alt="" hidden>
+                                                        <span id="inboxThreadName">Choose a conversation</span>
+                                                        <span class="muted" id="inboxThreadType"></span>
+                                                        <button class="btn sm" id="inboxMembersButton" type="button" hidden>
+                                                                <i class="fa-solid fa-users"></i><span id="inboxMembersButtonLabel">Members</span>
+                                                        </button>
+                                                </div>
+                                                <div class="messages" id="inboxMessages"></div>
+                                                <div class="composer">
+                                                        <div class="inbox-reply-context" id="inboxReplyContext" hidden>
+                                                                <div>
+                                                                        <strong id="inboxReplyName"></strong>
+                                                                        <span id="inboxReplyPreview"></span>
+                                                                </div>
+                                                                <button class="icon-btn" id="inboxReplyCancel" type="button" aria-label="Cancel reply">
+                                                                        <i class="fa-solid fa-xmark"></i>
+                                                                </button>
+                                                        </div>
+                                                        <div class="inbox-compose-row">
+                                                                <textarea id="inboxInput" rows="1" maxlength="2000" placeholder="Write a text message…" disabled></textarea>
+                                                                <button class="btn grad" id="inboxSend" disabled><i class="fa-solid fa-paper-plane"></i> Send</button>
+                                                        </div>
+                                                </div>
+                                        </div>
+                                </div>
+                                <dialog class="inbox-members-dialog" id="inboxMembersDialog" aria-labelledby="inboxMembersTitle">
+                                        <div class="inbox-members-dialog-content">
+                                                <div class="inbox-members-head">
+                                                        <div>
+                                                                <h3 id="inboxMembersTitle">Group members</h3>
+                                                                <span class="muted" id="inboxMembersCount">Loading members…</span>
+                                                        </div>
+                                                        <button class="icon-btn" id="inboxMembersClose" type="button" aria-label="Close member list">
+                                                                <i class="fa-solid fa-xmark"></i>
+                                                        </button>
+                                                </div>
+                                                <input class="input inbox-member-search" id="inboxMemberSearch" type="search" placeholder="Search name or ID">
+                                                <div class="inbox-members-list" id="inboxMembersList" role="list" aria-label="Group members"></div>
+                                        </div>
+                                </dialog>
+                                <dialog class="inbox-members-dialog inbox-social-dialog" id="inboxSocialDialog" aria-labelledby="inboxSocialTitle">
+                                        <div class="inbox-members-dialog-content">
+                                                <div class="inbox-members-head">
+                                                        <div>
+                                                                <h3 id="inboxSocialTitle">Friends & Requests</h3>
+                                                                <span class="muted" id="inboxSocialStatus">Choose a list</span>
+                                                        </div>
+                                                        <div class="head-actions">
+                                                                <button class="btn ghost sm" id="inboxSocialRefresh" type="button" aria-label="Refresh friends and requests">
+                                                                        <i class="fa-solid fa-rotate-right"></i>
+                                                                </button>
+                                                                <button class="icon-btn" id="inboxSocialClose" type="button" aria-label="Close friends and requests">
+                                                                        <i class="fa-solid fa-xmark"></i>
+                                                                </button>
+                                                        </div>
+                                                </div>
+                                                <div class="seg inbox-social-tabs" id="inboxSocialTabs" role="tablist" aria-label="Friends and requests">
+                                                        <button type="button" class="active" data-social-tab="friends" role="tab" aria-selected="true">Friends</button>
+                                                        <button type="button" data-social-tab="requests" role="tab" aria-selected="false">Message requests</button>
+                                                        <button type="button" data-social-tab="facebook" role="tab" aria-selected="false">Facebook requests</button>
+                                                </div>
+                                                <div class="inbox-social-list" id="inboxFriendsList" role="list" aria-label="Friends"></div>
+                                                <div class="inbox-social-list" id="inboxMessageRequestsList" role="list" aria-label="Messenger message requests" hidden></div>
+                                                <div class="inbox-facebook-requests" id="inboxFacebookRequestsPanel" hidden>
+                                                        <p>Facebook friend requests are managed on Facebook. Open the official requests page to review and accept them.</p>
+                                                        <a class="btn grad" href="https://www.facebook.com/friends/requests/" target="_blank" rel="noopener noreferrer">
+                                                                <i class="fa-brands fa-facebook"></i> Open Facebook requests
+                                                        </a>
+                                                </div>
+                                        </div>
+                                </dialog>
+                        </section>
+
+                        <!-- ============ CODE AGENT ============ -->
+                        <section class="view" data-view="code-agent">
+                                <div class="page-head">
+                                        <h2>Code Agent</h2>
+                                        <div class="head-actions">
+                                                <select class="input sm" id="agentScope">
+                                                        <option value="all">All source folders</option>
+                                                        <option value="scripts/cmds">Commands</option>
+                                                        <option value="scripts/events">Events</option>
+                                                        <option value="bot">Bot</option>
+                                                        <option value="dashboard">Dashboard</option>
+                                                        <option value="database">Database</option>
+                                                        <option value="func">Functions</option>
+                                                        <option value="fb-chat-api">FCA API</option>
+                                                        <option value="logger">Logger</option>
+                                                </select>
+                                                <button class="btn grad sm" id="agentScan"><i class="fa-solid fa-magnifying-glass"></i> Scan source</button>
+                                        </div>
+                                </div>
+                                <div class="card agent-consent">
+                                        Selected source code and your request are sent to Google Gemini only after confirmation. The agent proposes a patch; it never applies changes automatically.
+                                </div>
+                                <div class="split agent-layout">
+                                        <div class="card pane">
+                                                <div class="path" id="agentScanSummary">Run a scan to find JavaScript errors.</div>
+                                                <div class="list" id="agentIssues"></div>
+                                        </div>
+                                        <div class="card pane agent-detail">
+                                                <div class="editor-head">
+                                                        <span class="mono" id="agentSelectedFile">Select a file with errors</span>
+                                                        <span class="muted" id="agentStatus"></span>
+                                                </div>
+                                                <pre class="agent-diagnostics" id="agentDiagnostics"></pre>
+                                                <textarea class="input agent-prompt" id="agentPrompt" rows="3" maxlength="4000" placeholder="Optional instructions for the fix…"></textarea>
+                                                <div class="head-actions agent-actions">
+                                                        <button class="btn grad sm" id="agentPropose" disabled><i class="fa-solid fa-wand-magic-sparkles"></i> Propose fix</button>
+                                                </div>
+                                                <div class="agent-patch" id="agentPatch" hidden>
+                                                        <div class="hint" id="agentPatchSummary"></div>
+                                                        <details><summary>Before</summary><pre id="agentBefore"></pre></details>
+                                                        <details open><summary>Proposed complete file</summary><pre id="agentAfter"></pre></details>
+                                                        <button class="btn grad sm" id="agentApply"><i class="fa-solid fa-check"></i> Apply approved patch</button>
+                                                </div>
+                                        </div>
+                                </div>
+                        </section>
+
+                        <!-- ============ CONFIG ============ -->
+                        <section class="view" data-view="config">
+                                <div class="page-head">
+                                        <h2>config.json</h2>
+                                        <div class="head-actions">
+                                                <button class="btn ghost sm" id="cfgFormat"><i class="fa-solid fa-wand-magic-sparkles"></i> Format</button>
+                                                <button class="btn ghost sm" id="cfgReload"><i class="fa-solid fa-rotate-right"></i> Reload</button>
+                                                <button class="btn grad sm" id="cfgSave"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                                        </div>
+                                </div>
+                                <div class="card">
+                                        <div class="hint" id="cfgHint">Edit the bot configuration. The JSON is validated before saving.</div>
+                                        <textarea class="editor mono tall" id="cfgEditor" spellcheck="false"></textarea>
+                                </div>
+                        </section>
+
+                        <!-- ============ COOKIES ============ -->
+                        <section class="view" data-view="cookies">
+                                <div class="page-head">
+                                        <h2>Cookies (account.txt)</h2>
+                                        <div class="head-actions">
+                                                <button class="btn ghost sm" id="ckReload"><i class="fa-solid fa-rotate-right"></i> Reload</button>
+                                                <button class="btn ghost sm" id="ckClear"><i class="fa-regular fa-trash-can"></i> Clear & restart</button>
+                                                <button class="btn ghost sm" id="ckSave">Save</button>
+                                                <button class="btn grad sm" id="ckSaveRestart"><i class="fa-solid fa-power-off"></i> Save & restart</button>
+                                        </div>
+                                </div>
+                                <div class="card">
+                                        <div class="hint">Paste the Facebook appstate / cookie JSON here. Saving with restart applies it immediately.</div>
+                                        <textarea class="editor mono tall" id="ckEditor" spellcheck="false"></textarea>
+                                </div>
+                        </section>
+
+                        <!-- ============ SCRIPTS ============ -->
+                        <section class="view" data-view="scripts">
+                                <div class="page-head">
+                                        <h2>Scripts</h2>
+                                        <div class="head-actions">
+                                                <div class="seg" id="scType">
+                                                        <button class="active" data-type="cmds">Commands</button>
+                                                        <button data-type="events">Events</button>
+                                                </div>
+                                                <button class="btn grad sm" id="scNew"><i class="fa-solid fa-plus"></i> New</button>
+                                        </div>
+                                </div>
+                                <div class="split">
+                                        <div class="card pane">
+                                                <div class="list" id="scList"></div>
+                                        </div>
+                                        <div class="card pane editor-pane">
+                                                <div class="editor-head">
+                                                        <span class="mono" id="scName">No script selected</span>
+                                                        <div class="head-actions">
+                                                                <button class="btn ghost sm" id="scDelete"><i class="fa-regular fa-trash-can"></i></button>
+                                                                <button class="btn grad sm" id="scSave"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+                                                        </div>
+                                                </div>
+                                                <textarea class="editor mono" id="scEditor" spellcheck="false" placeholder="Pick a script to edit…"></textarea>
+                                        </div>
+                                </div>
+                        </section>
+
+                        <!-- ============ ACCOUNT SWITCH ============ -->
+                        <section class="view" data-view="account-switch">
+                                <div class="page-head">
+                                        <div>
+                                                <h2>Account Switch</h2>
+                                                <div class="hint">Manage the primary and secondary appstate. Switching restarts the bot.</div>
+                                        </div>
+                                        <div class="head-actions">
+                                                <span class="tag no" id="accountSwitchMode">Loading status…</span>
+                                                <button class="btn ghost sm" id="accountSwitchRefresh"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                        </div>
+                                </div>
+                                <div class="account-switch-grid">
+                                        <div class="card">
+                                                <div class="card-title">Active account</div>
+                                                <div class="account-switch-current" id="accountSwitchCurrent">—</div>
+                                                <dl class="kv">
+                                                        <div><dt>Switch count</dt><dd id="accountSwitchCount">—</dd></div>
+                                                        <div><dt>Primary appstate</dt><dd id="accountSwitchPrimary">—</dd></div>
+                                                        <div><dt>Secondary appstate</dt><dd id="accountSwitchSecondary">—</dd></div>
+                                                </dl>
+                                                <div class="head-actions account-switch-actions">
+                                                        <button class="btn ghost" id="accountSwitchEnable">Enable</button>
+                                                        <button class="btn ghost danger" id="accountSwitchDisable">Disable</button>
+                                                </div>
+                                                <div class="head-actions account-switch-actions">
+                                                        <button class="btn grad" id="accountSwitchToPrimary">Use primary</button>
+                                                        <button class="btn grad" id="accountSwitchToSecondary">Use secondary</button>
+                                                </div>
+                                        </div>
+                                        <div class="card">
+                                                <div class="card-title">Secondary appstate</div>
+                                                <p class="hint">Paste a JSON cookie array with <code>c_user</code> and <code>xs</code>. It is saved privately as <code>account.txt2</code>; this page never reads the saved cookies back.</p>
+                                                <textarea class="editor mono account-switch-editor" id="secondaryAppstate" spellcheck="false" autocomplete="off" placeholder='[{"key":"c_user","value":"..."},{"key":"xs","value":"..."}]'></textarea>
+                                                <div class="head-actions account-switch-actions">
+                                                        <button class="btn grad" id="accountSwitchSaveSecondary"><i class="fa-solid fa-floppy-disk"></i> Save appstate</button>
+                                                        <button class="btn ghost danger" id="accountSwitchClearSecondary"><i class="fa-regular fa-trash-can"></i> Clear secondary</button>
+                                                </div>
+                                        </div>
+                                </div>
+                                <div class="hint account-switch-note">Account switching is manual. Automatic switching on connection errors is not supported. The secondary login is confirmed only after the bot restarts.</div>
+                        </section>
+
+                        <!-- ============ FCA ============ -->
+                        <section class="view" data-view="fca">
+                                <div class="page-head">
+                                        <h2>FCA Switcher</h2>
+                                        <div class="head-actions">
+                                                <button class="btn ghost sm" id="fcaRefresh"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                                        </div>
+                                </div>
+                                <div class="card">
+                                        <div class="hint" id="fcaCurrent">Loading FCA package status…</div>
+                                        <div class="head-actions">
+                                                <select class="input" id="fcaPackageSelect">
+                                                        <option value="kurumi-fca">kurumi-fca</option>
+                                                        <option value="fca-unofficial">fca-unofficial</option>
+                                                        <option value="fb-chat-api">fb-chat-api (compatibility alias)</option>
+                                                </select>
+                                                <button class="btn grad sm" id="fcaApply"><i class="fa-solid fa-rotate"></i> Switch & restart</button>
+                                        </div>
+                                        <table class="table">
+                                                <thead><tr><th>Package</th><th>Version</th><th>Status</th></tr></thead>
+                                                <tbody id="fcaBody"></tbody>
+                                        </table>
+                                </div>
+                        </section>
+                </div>
+        </main>
+</div>
+
+<!-- Toasts & confirm modal -->
+<div class="toasts" id="toasts"></div>
+<div class="modal-wrap" id="modal" hidden>
+        <div class="modal">
+                <h3 id="modalTitle">Confirm</h3>
+                <p id="modalBody"></p>
+                <div class="modal-actions">
+                        <button class="btn ghost" id="modalCancel">Cancel</button>
+                        <button class="btn grad" id="modalOk">OK</button>
+                </div>
+        </div>
+</div>
+
+<script src="/js/dashboard.js"></script>
+</body>
+</html>
