@@ -57,6 +57,42 @@ function wrapLines(ctx, text, maxWidth, maxLines = 2) {
   return lines;
 }
 
+function computeTopLanguages(repos, limit = 5) {
+  const map = new Map();
+  for (const r of repos || []) {
+    if (!r?.language) continue;
+    map.set(r.language, (map.get(r.language) || 0) + 1);
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit);
+}
+
+function formatEvent(ev) {
+  const repoName = ev?.repo?.name || "unknown/repo";
+  const time = ev?.created_at ? ev.created_at.replace("T", " ").slice(0, 16) : "";
+  switch (ev?.type) {
+    case "PushEvent": {
+      const commits = ev?.payload?.commits?.length || ev?.payload?.size || 0;
+      return `Push (${commits} commit) → ${repoName} [${time}]`;
+    }
+    case "CreateEvent":
+      return `Create ${ev?.payload?.ref_type || "item"} ${ev?.payload?.ref || ""} → ${repoName} [${time}]`;
+    case "WatchEvent":
+      return `Starred → ${repoName} [${time}]`;
+    case "ForkEvent":
+      return `Forked → ${repoName} [${time}]`;
+    case "PullRequestEvent":
+      return `PR ${ev?.payload?.action || ""} → ${repoName} [${time}]`;
+    case "IssuesEvent":
+      return `Issue ${ev?.payload?.action || ""} → ${repoName} [${time}]`;
+    case "ReleaseEvent":
+      return `Release ${ev?.payload?.release?.tag_name || ""} → ${repoName} [${time}]`;
+    default:
+      return `${ev?.type || "Event"} → ${repoName} [${time}]`;
+  }
+}
+
 async function fetchAvatar(url) {
   if (!url) return null;
   try {
@@ -72,9 +108,9 @@ async function fetchAvatar(url) {
   }
 }
 
-async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
-  const width = 920;
-  const headerH = 240;
+async function renderGitHubCard(user, repos, orgs, events, page, totalPages, startIndex) {
+  const width = 940;
+  const headerH = 275;
   const rowH = 92;
   const footerH = 56;
   const height = headerH + repos.length * rowH + footerH + 24;
@@ -82,12 +118,11 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  // Dark GitHub background
   ctx.fillStyle = "#0d1117";
   ctx.fillRect(0, 0, width, height);
 
   // Header panel
-  drawRoundRect(ctx, 24, 20, width - 48, headerH - 30, 16);
+  drawRoundRect(ctx, 24, 20, width - 48, headerH - 32, 16);
   ctx.fillStyle = "#161b22";
   ctx.fill();
   ctx.strokeStyle = "#30363d";
@@ -125,7 +160,11 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
 
   ctx.fillStyle = "#8b949e";
   ctx.font = "20px Arial";
-  ctx.fillText(`@${user.login}  •  ${user.type || "User"}`, infoX, 110);
+  ctx.fillText(
+    `@${user.login}  •  ${user.type || "User"}${user.hireable ? "  •  Hireable" : ""}`,
+    infoX,
+    110
+  );
 
   if (user.bio) {
     ctx.fillStyle = "#c9d1d9";
@@ -139,25 +178,40 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
   }
 
   // Stats pills
+  const totalStars = (repos || []).reduce((s, r) => s + (r.stargazers_count || 0), 0);
+  const totalForks = (repos || []).reduce((s, r) => s + (r.forks_count || 0), 0);
+
   const stats = [
     `Repos: ${user.public_repos ?? 0}`,
+    `Stars: ${totalStars}`,
+    `Forks: ${totalForks}`,
     `Followers: ${user.followers ?? 0}`,
     `Following: ${user.following ?? 0}`,
-    `Gists: ${user.public_gists ?? 0}`
+    `Orgs: ${(orgs || []).length}`
   ];
   let sx = 48;
-  const sy = 186;
+  const sy = 192;
   for (const st of stats) {
-    ctx.font = "bold 16px Arial";
-    const sw = ctx.measureText(st).width + 26;
-    drawRoundRect(ctx, sx, sy, sw, 32, 8);
+    ctx.font = "bold 15px Arial";
+    const sw = ctx.measureText(st).width + 22;
+    if (sx + sw > width - 48) break;
+    drawRoundRect(ctx, sx, sy, sw, 30, 8);
     ctx.fillStyle = "#21262d";
     ctx.fill();
     ctx.strokeStyle = "#30363d";
     ctx.stroke();
     ctx.fillStyle = "#58a6ff";
-    ctx.fillText(st, sx + 13, sy + 22);
-    sx += sw + 12;
+    ctx.fillText(st, sx + 11, sy + 20);
+    sx += sw + 10;
+  }
+
+  // Top Languages bar
+  const topLangs = computeTopLanguages(repos, 5);
+  if (topLangs.length) {
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "15px Arial";
+    const langText = `Top Languages: ${topLangs.map(([l, c]) => `${l} (${c})`).join("  •  ")}`;
+    ctx.fillText(langText, 48, 238);
   }
 
   // Page badge top-right
@@ -169,7 +223,7 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
   ctx.fillText(`Page ${page}/${totalPages}`, width - 158, 65);
 
   // Repositories list
-  const startY = headerH + 8;
+  const startY = headerH + 6;
   for (let i = 0; i < repos.length; i++) {
     const repo = repos[i];
     const idx = startIndex + i + 1;
@@ -186,18 +240,19 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
     ctx.fillText(`${idx}. ${repo.name}`, 44, ry + 32);
 
     if (repo.private) {
-      drawRoundRect(ctx, 44 + ctx.measureText(`${idx}. ${repo.name}`).width + 12, ry + 13, 76, 24, 10);
+      const nameW = ctx.measureText(`${idx}. ${repo.name}`).width;
+      drawRoundRect(ctx, 44 + nameW + 12, ry + 13, 76, 24, 10);
       ctx.fillStyle = "#30363d";
       ctx.fill();
       ctx.fillStyle = "#f0f6fc";
       ctx.font = "bold 13px Arial";
-      ctx.fillText("Private", 54 + ctx.measureText(`${idx}. ${repo.name}`).width + 12, ry + 30);
+      ctx.fillText("Private", 54 + nameW + 12, ry + 30);
     }
 
     ctx.fillStyle = "#8b949e";
     ctx.font = "16px Arial";
     const desc = repo.description || "No description";
-    const dLines = wrapLines(ctx, desc, width - 250, 1);
+    const dLines = wrapLines(ctx, desc, width - 260, 1);
     ctx.fillText(dLines[0] || "", 44, ry + 60);
 
     const meta = [
@@ -219,7 +274,7 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
   const created = user.created_at ? user.created_at.slice(0, 10) : "N/A";
   const loc = user.location || "N/A";
   ctx.fillText(
-    `📍 ${loc}   •   🗓️ Joined: ${created}   •   🔗 ${user.html_url}`,
+    `📍 ${loc}  •  🗓️ Joined: ${created}  •  ⚡ Events: ${(events || []).length}  •  ${user.html_url}`,
     28,
     height - 20
   );
@@ -227,7 +282,7 @@ async function renderGitHubCard(user, repos, page, totalPages, startIndex) {
   return canvas.toBuffer("image/png");
 }
 
-async function sendGitHubPage({ api, event, user, repos, page }) {
+async function sendGitHubPage({ api, event, user, repos, orgs, events, page }) {
   const totalPages = Math.max(1, Math.ceil(repos.length / PER_PAGE));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIndex = (safePage - 1) * PER_PAGE;
@@ -237,12 +292,24 @@ async function sendGitHubPage({ api, event, user, repos, page }) {
   await fs.ensureDir(cacheDir);
   const outPath = path.join(cacheDir, `gh_${user.login}_p${safePage}_${Date.now()}.png`);
 
-  const buffer = await renderGitHubCard(user, pageRepos, safePage, totalPages, startIndex);
+  const buffer = await renderGitHubCard(
+    user,
+    pageRepos,
+    orgs,
+    events,
+    safePage,
+    totalPages,
+    startIndex
+  );
   await fs.writeFile(outPath, buffer);
 
+  const totalStars = (repos || []).reduce((s, r) => s + (r.stargazers_count || 0), 0);
+  const totalForks = (repos || []).reduce((s, r) => s + (r.forks_count || 0), 0);
+
   const lines = [
-    `🐙 **GitHub Info:** ${user.name || user.login} (@${user.login})`,
-    `📦 Repos: ${user.public_repos ?? 0} | 👥 Followers: ${user.followers ?? 0} | Following: ${user.following ?? 0}`,
+    `🐙 GitHub Info: ${user.name || user.login} (@${user.login})`,
+    `📦 Repos: ${user.public_repos ?? 0} | ⭐ Stars: ${totalStars} | ⑂ Forks: ${totalForks}`,
+    `👥 Followers: ${user.followers ?? 0} | Following: ${user.following ?? 0} | 🏢 Orgs: ${(orgs || []).length}`,
     user.company ? `🏢 Company: ${user.company}` : "",
     user.location ? `📍 Location: ${user.location}` : "",
     user.blog ? `🌐 Blog: ${user.blog}` : "",
@@ -252,7 +319,7 @@ async function sendGitHubPage({ api, event, user, repos, page }) {
       (r, i) =>
         `${startIndex + i + 1}. ${r.name} (★ ${r.stargazers_count ?? 0}${r.language ? ` • ${r.language}` : ""})`
     ),
-    totalPages > 1 ? `\nReply: n (next) | p (prev) • Page ${safePage}/${totalPages}` : ""
+    `\nReply: 1-${repos.length} (repo info) | e (events) | o (orgs) | n/p (page) • Page ${safePage}/${totalPages}`
   ]
     .filter((x) => x !== "")
     .join("\n");
@@ -277,6 +344,8 @@ async function sendGitHubPage({ api, event, user, repos, page }) {
           author: event.senderID,
           user,
           repos,
+          orgs,
+          events,
           page: safePage
         });
       }
@@ -285,27 +354,47 @@ async function sendGitHubPage({ api, event, user, repos, page }) {
   );
 }
 
+function formatRepoDetail(repo) {
+  return [
+    `📁 Repo: ${repo.full_name}`,
+    `📝 Desc: ${repo.description || "N/A"}`,
+    `💻 Language: ${repo.language || "N/A"} | 🌿 Branch: ${repo.default_branch || "main"}`,
+    `⭐ Stars: ${repo.stargazers_count ?? 0} | ⑂ Forks: ${repo.forks_count ?? 0} | 👁️ Watchers: ${repo.watchers_count ?? 0}`,
+    `🐛 Open Issues: ${repo.open_issues_count ?? 0} | 📦 Size: ${repo.size ?? 0} KB`,
+    `📜 License: ${repo.license?.name || "None"}`,
+    `🕒 Pushed: ${repo.pushed_at ? repo.pushed_at.replace("T", " ").slice(0, 16) : "N/A"}`,
+    `🔗 ${repo.html_url}`,
+    `📋 Clone: ${repo.clone_url}`,
+    `\nReply 'b' to go back to list.`
+  ].join("\n");
+}
+
 module.exports = {
   config: {
     name: "github",
     aliases: ["gh", "gitinfo"],
-    version: "1.0",
+    version: "1.1",
     author: "N1SA9",
     countDown: 5,
     role: 0,
-    shortDescription: "Check all GitHub profile & repository info",
-    longDescription: "Fetches GitHub user profile and repositories with canvas card & n/p pagination",
+    shortDescription: "Check GitHub profile, repos, languages, orgs & events",
+    longDescription: "Fetches GitHub profile, repos, top languages, orgs, recent events, and repo details with reply navigation",
     category: "utility",
-    guide: "{pn} <username>"
+    guide: "{pn} <username> [repo]"
   },
 
   onStart: async function ({ api, event, args }) {
     const { threadID, messageID } = event;
     const rawInput = (args[0] || "").trim();
+    const repoArg = (args[1] || "").trim();
 
     if (!rawInput) {
       reactMsg(api, messageID, "❌");
-      return api.sendMessage("❌ GitHub username দাও। যেমন: `github N1SA9EDITZ`", threadID, messageID);
+      return api.sendMessage(
+        "❌ GitHub username দাও। যেমন: `github N1SA9EDITZ` বা `github N1SA9EDITZ Bruxa-Vault`",
+        threadID,
+        messageID
+      );
     }
 
     const username = rawInput
@@ -317,7 +406,7 @@ module.exports = {
 
     try {
       const headers = getHeaders();
-      const [userRes, reposRes] = await Promise.all([
+      const [userRes, reposRes, orgsRes, eventsRes] = await Promise.all([
         axios.get(`https://api.github.com/users/${encodeURIComponent(username)}`, {
           headers,
           timeout: 20000
@@ -325,13 +414,41 @@ module.exports = {
         axios.get(
           `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`,
           { headers, timeout: 25000 }
-        )
+        ),
+        axios
+          .get(`https://api.github.com/users/${encodeURIComponent(username)}/orgs`, {
+            headers,
+            timeout: 15000
+          })
+          .catch(() => ({ data: [] })),
+        axios
+          .get(
+            `https://api.github.com/users/${encodeURIComponent(username)}/events/public?per_page=20`,
+            { headers, timeout: 15000 }
+          )
+          .catch(() => ({ data: [] }))
       ]);
 
       const user = userRes.data;
       const repos = Array.isArray(reposRes.data) ? reposRes.data : [];
+      const orgs = Array.isArray(orgsRes.data) ? orgsRes.data : [];
+      const events = Array.isArray(eventsRes.data) ? eventsRes.data : [];
 
-      await sendGitHubPage({ api, event, user, repos, page: 1 });
+      if (repoArg) {
+        const found = repos.find(
+          (r) =>
+            r.name.toLowerCase() === repoArg.toLowerCase() ||
+            r.full_name.toLowerCase() === repoArg.toLowerCase()
+        );
+        if (!found) {
+          reactMsg(api, messageID, "❌");
+          return api.sendMessage(`❌ "${repoArg}" নামে কোনো repo পাওয়া যায়নি।`, threadID, messageID);
+        }
+        reactMsg(api, messageID, "✅");
+        return api.sendMessage(formatRepoDetail(found), threadID, messageID);
+      }
+
+      await sendGitHubPage({ api, event, user, repos, orgs, events, page: 1 });
       reactMsg(api, messageID, "✅");
     } catch (err) {
       reactMsg(api, messageID, "❌");
@@ -340,7 +457,11 @@ module.exports = {
         return api.sendMessage(`❌ "${username}" নামে কোনো GitHub অ্যাকাউন্ট পাওয়া যায়নি।`, threadID, messageID);
       }
       if (status === 403) {
-        return api.sendMessage("⚠️ GitHub API rate limit hit হয়েছে। `GITHUB_TOKEN` সেট করলে লিমিট বাড়বে।", threadID, messageID);
+        return api.sendMessage(
+          "⚠️ GitHub API rate limit hit হয়েছে। `GITHUB_TOKEN` সেট করলে লিমিট বাড়বে।",
+          threadID,
+          messageID
+        );
       }
       return api.sendMessage(`❌ GitHub info আনতে সমস্যা হয়েছে: ${err.message}`, threadID, messageID);
     }
@@ -350,37 +471,77 @@ module.exports = {
     if (!Reply || Reply.commandName !== "github") return;
     if (String(event.senderID) !== String(Reply.author)) return;
 
-    const cmd = (event.body || "").trim().toLowerCase();
-    const totalPages = Math.max(1, Math.ceil(Reply.repos.length / PER_PAGE));
+    const raw = (event.body || "").trim();
+    const cmd = raw.toLowerCase();
+    const { user, repos, orgs, events, page } = Reply;
+    const totalPages = Math.max(1, Math.ceil(repos.length / PER_PAGE));
+
+    if (cmd === "b" || cmd === "back") {
+      reactMsg(api, event.messageID, "⏳");
+      await sendGitHubPage({ api, event, user, repos, orgs, events, page });
+      reactMsg(api, event.messageID, "✅");
+      return;
+    }
 
     if (cmd === "n" || cmd === "next") {
-      if (Reply.page >= totalPages) {
+      if (page >= totalPages) {
         reactMsg(api, event.messageID, "❌");
         return api.sendMessage("❌ এটা শেষ পেজ।", event.threadID, event.messageID);
       }
       reactMsg(api, event.messageID, "⏳");
-      await sendGitHubPage({
-        api,
-        event,
-        user: Reply.user,
-        repos: Reply.repos,
-        page: Reply.page + 1
-      });
+      await sendGitHubPage({ api, event, user, repos, orgs, events, page: page + 1 });
       reactMsg(api, event.messageID, "✅");
-    } else if (cmd === "p" || cmd === "prev" || cmd === "previous") {
-      if (Reply.page <= 1) {
+      return;
+    }
+
+    if (cmd === "p" || cmd === "prev" || cmd === "previous") {
+      if (page <= 1) {
         reactMsg(api, event.messageID, "❌");
         return api.sendMessage("❌ এটা প্রথম পেজ।", event.threadID, event.messageID);
       }
       reactMsg(api, event.messageID, "⏳");
-      await sendGitHubPage({
-        api,
-        event,
-        user: Reply.user,
-        repos: Reply.repos,
-        page: Reply.page - 1
-      });
+      await sendGitHubPage({ api, event, user, repos, orgs, events, page: page - 1 });
       reactMsg(api, event.messageID, "✅");
+      return;
+    }
+
+    if (cmd === "e" || cmd === "events") {
+      const list = (events || []).slice(0, 10).map((ev, i) => `${i + 1}. ${formatEvent(ev)}`);
+      const text = list.length
+        ? `⚡ Recent Events (@${user.login}):\n\n${list.join("\n")}\n\nReply 'b' to go back.`
+        : `⚡ কোনো সাম্প্রতিক পাবলিক ইভেন্ট পাওয়া যায়নি।`;
+      return api.sendMessage(text, event.threadID, (err, info) => {
+        if (!err && info?.messageID) {
+          global.KuRuMiV3.onReply.set(info.messageID, { ...Reply, messageID: info.messageID });
+        }
+      }, event.messageID);
+    }
+
+    if (cmd === "o" || cmd === "orgs") {
+      const list = (orgs || []).map((o, i) => `${i + 1}. ${o.login} — ${o.description || "Organization"}`);
+      const text = list.length
+        ? `🏢 Organizations (@${user.login}):\n\n${list.join("\n")}\n\nReply 'b' to go back.`
+        : `🏢 কোনো Organization পাওয়া যায়নি।`;
+      return api.sendMessage(text, event.threadID, (err, info) => {
+        if (!err && info?.messageID) {
+          global.KuRuMiV3.onReply.set(info.messageID, { ...Reply, messageID: info.messageID });
+        }
+      }, event.messageID);
+    }
+
+    const pick = parseInt(raw, 10);
+    if (!Number.isNaN(pick) && String(pick) === raw) {
+      if (pick < 1 || pick > repos.length) {
+        reactMsg(api, event.messageID, "❌");
+        return api.sendMessage(`❌ 1 থেকে ${repos.length} এর মধ্যে নাম্বার দাও।`, event.threadID, event.messageID);
+      }
+      const repo = repos[pick - 1];
+      reactMsg(api, event.messageID, "✅");
+      return api.sendMessage(formatRepoDetail(repo), event.threadID, (err, info) => {
+        if (!err && info?.messageID) {
+          global.KuRuMiV3.onReply.set(info.messageID, { ...Reply, messageID: info.messageID });
+        }
+      }, event.messageID);
     }
   }
 };
