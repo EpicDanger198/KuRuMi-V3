@@ -57,8 +57,10 @@ module.exports = {
 			const time = getTime("DD/MM/YYYY HH:mm:ss");
 			msg += getLang("footer", author, threadName, threadID, time);
 
-			for (const adminID of config.kurumiBot)
-				api.sendMessage(msg, adminID);
+			for (const adminID of (config.kurumiBot || []))
+				api.sendMessage(msg, adminID, (err) => {
+					if (err) console.error(`[logsbot] failed to notify ${adminID}:`, err.message || err);
+				});
 		};
 	}
 };

@@ -17,22 +17,25 @@ module.exports = {
 		}
 	},
 
-	onStart: async ({ threadsData, message, event, api, client, getLang }) => {
+	onStart: async ({ threadsData, message, event, api, prefix, getLang }) => {
 		if (event.logMessageType == "log:subscribe")
 			return async function () {
 				const { threadID } = event;
 				const { data } = await threadsData.get(event.threadID);
-				const { warn: warnList } = data;
+				const { warn: warnList } = data || {};
 				if (!warnList)
 					return;
 				const { addedParticipants } = event.logMessageData;
 				for (const user of addedParticipants) {
-					const findUser = warnList.find(user => user.userID == user.userID);
+					// fixed: this used to compare warnList entries against themselves
+					// (user.userID == user.userID, always true) instead of matching
+					// the newly re-joined participant's own FB id
+					const findUser = warnList.find(w => w.userID == user.userFbId);
 					if (findUser && findUser.list >= 3) {
 						const userName = user.fullName;
 						const uid = user.userFbId;
 						message.send({
-							body: getLang("warn", userName, uid, client.getPrefix(threadID)),
+							body: getLang("warn", userName, uid, prefix),
 							mentions: [{
 								tag: userName,
 								id: uid

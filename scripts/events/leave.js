@@ -34,14 +34,14 @@ module.exports = {
 			return async function () {
 				const { threadID } = event;
 				const threadData = await threadsData.get(threadID);
-				if (!threadData.settings.sendLeaveMessage)
+				if (!threadData || threadData.settings?.sendLeaveMessage === false)
 					return;
-				const { leftParticipantFbId } = event.logMessageData;
-				if (leftParticipantFbId == api.getCurrentUserID())
+				const { leftParticipantFbId } = event.logMessageData || {};
+				if (!leftParticipantFbId || leftParticipantFbId == api.getCurrentUserID())
 					return;
 				const hours = getTime("HH");
 
-				const threadName = threadData.threadName;
+				const threadName = threadData.threadName || "the group";
 				const userName = await usersData.getName(leftParticipantFbId);
 
 				// {userName}   : name of the user who left the group
@@ -51,7 +51,8 @@ module.exports = {
 				// {time}       : time
 				// {session}    : session
 
-				let { leaveMessage = getLang("defaultLeaveMessage") } = threadData.data;
+				const data = threadData.data || {};
+				let leaveMessage = data.leaveMessage ?? getLang("defaultLeaveMessage");
 				const form = {
 					mentions: leaveMessage.match(/\{userNameTag\}/g) ? [{
 						tag: userName,
@@ -75,24 +76,14 @@ module.exports = {
 
 				form.body = leaveMessage;
 
-				if (leaveMessage.includes("{userNameTag}")) {
-					form.mentions = [{
-						id: leftParticipantFbId,
-						tag: userName
-					}];
-				}
-
-				if (threadData.data.leaveAttachment) {
-					const files = threadData.data.leaveAttachment;
-					const attachments = files.reduce((acc, file) => {
-						acc.push(drive.getFile(file, "stream"));
-						return acc;
-					}, []);
-					form.attachment = (await Promise.allSettled(attachments))
+				if (Array.isArray(data.leaveAttachment) && data.leaveAttachment.length > 0) {
+					form.attachment = (await Promise.allSettled(
+						data.leaveAttachment.map(file => drive.getFile(file, "stream"))
+					))
 						.filter(({ status }) => status == "fulfilled")
 						.map(({ value }) => value);
 				}
-				message.send(form);
+				await message.send(form);
 			};
 	}
 };
