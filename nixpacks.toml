@@ -1,0 +1,24 @@
+providers = ["node"]
+
+# The "canvas" package (used by the pfp/pair/profile/welcome card commands) compiles a
+# native addon and needs these system libraries - without them Railway's Nixpacks build
+# fails on "npm install" (no cairo/pango/jpeg/gif/rsvg headers), which means the bot
+# never deploys at all, not just a broken image command.
+[phases.setup]
+aptPkgs = [
+  "build-essential",
+  "pkg-config",
+  "python3",
+  "libcairo2-dev",
+  "libpango1.0-dev",
+  "libjpeg-dev",
+  "libgif-dev",
+  "librsvg2-dev",
+  "git"
+]
+
+[phases.install]
+cmds = ["npm install"]
+
+[start]
+cmd = "npm start"

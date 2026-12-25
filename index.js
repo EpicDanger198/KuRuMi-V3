@@ -3,9 +3,10 @@ const { spawn } = require("child_process");
 let botProcess;
 
 function startBot() {
-    console.log("[ SYSTEM ] Starting KuRuMi.js...");
+    console.log("[ SYSTEM ] Starting KuRuMi.js with optimized memory management...");
 
-    botProcess = spawn("node", ["--trace-warnings", "--async-stack-traces", "KuRuMi.js"], {
+    // রেন্ডারের ফ্রি টিয়ারের কথা মাথায় রেখে মেমোরি লিমিট বাড়িয়ে ৪৪৬ এমবি বা উপযুক্ত সীমায় সেট করা হলো
+    botProcess = spawn("node", ["--max-old-space-size=446", "--trace-warnings", "--async-stack-traces", "KuRuMi.js"], {
         cwd: __dirname,
         stdio: "inherit",
         shell: true
@@ -22,7 +23,7 @@ function startBot() {
     });
 }
 
-// Handle Replit stop
+// Handle termination signals
 process.on("SIGTERM", () => {
     if (botProcess) botProcess.kill();
     process.exit(0);
