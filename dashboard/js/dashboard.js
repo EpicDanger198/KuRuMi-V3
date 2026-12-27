@@ -588,8 +588,8 @@ async function agentScan() {
 async function agentPropose() {
   if (!codeAgent.selectedFile || codeAgent.busy) return;
   if (!(await confirmBox(
-    'Send source to Gemini?',
-    `The complete selected file ${codeAgent.selectedFile}, its diagnostics, and your instructions will be sent to Google Gemini. Gemini may process this data under its own policies. Proceed?`,
+    'Send source to the AI provider?',
+    `The complete selected file ${codeAgent.selectedFile}, its diagnostics, and your instructions will be sent to Anthropic when ANTHROPIC_API_KEY is configured; otherwise they will be sent to Google Gemini using GEMINI_API_KEY. The selected provider may process this data under its own policies. Proceed?`,
     'Send & propose'
   ))) return;
   codeAgent.busy = true;
