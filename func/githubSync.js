@@ -79,6 +79,38 @@ async function githubSaveFile(repoPath, content, label) {
 	return "saved";
 }
 
+async function githubCreateFile(repoPath, content, label) {
+	const gh = getGithubCfg();
+	if (!gh.enable || !gh.token || !gh.repoOwner || !gh.repoName) {
+		const error = new Error("GitHub integration or its token/repository settings are not configured.");
+		error.code = "GITHUB_NOT_CONFIGURED";
+		throw error;
+	}
+	if (ghExcluded(gh, repoPath)) {
+		const error = new Error("This file is excluded from GitHub sync.");
+		error.code = "GITHUB_FILE_EXCLUDED";
+		throw error;
+	}
+
+	const branch = gh.branch || "main";
+	try {
+		await ghRequest(gh, "get", `${repoPath}?ref=${branch}`);
+		const error = new Error("The file already exists on GitHub; it was not overwritten.");
+		error.code = "GITHUB_FILE_EXISTS";
+		throw error;
+	} catch (error) {
+		if (error.code === "GITHUB_FILE_EXISTS" || error.response?.status !== 404)
+			throw error;
+	}
+
+	await ghRequest(gh, "put", repoPath, {
+		message: ghMessage(gh, "create", label || repoPath),
+		content: Buffer.from(content, "utf8").toString("base64"),
+		branch
+	});
+	return "created";
+}
+
 async function githubDeleteFile(repoPath, label) {
 	const gh = getGithubCfg();
 	if (!ghReady(gh) || ghExcluded(gh, repoPath)) return "skipped";
@@ -163,6 +195,7 @@ module.exports = {
 	ghMessage,
 	ghRequest,
 	githubSaveFile,
+	githubCreateFile,
 	githubDeleteFile,
 	githubSyncConfigSoon,
 	getGitHubSync
